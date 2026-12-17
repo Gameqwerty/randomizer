@@ -185,6 +185,29 @@ updateDiceBtn();
 
 /* ================= Число ================= */
 if (PAGE === 'number') {
+// Пасхалка: при 1–67 и одном числе шесть щелчков по «без повторов» за 10 секунд
+// (начиная с пустого квадратика) включают особый список. Следующий щелчок или перезагрузка — выключают.
+const SECRET_LIST = [56, 58, 63, 59, 60, 62, 52, 22, 24, 16, 57, 38, 46, 41, 7];
+let secret = false;
+let toggles = [];
+const secretRange = () => Number($('num-min').value) === 1 && Number($('num-max').value) === 67 && Number($('num-count').value) === 1;
+$('num-unique').addEventListener('change', (e) => {
+  if (secret) {
+    secret = false;
+    toggles = [];
+    e.target.classList.remove('secret');
+    return;
+  }
+  const now = Date.now();
+  toggles.push(now);
+  toggles = toggles.filter((t) => now - t <= 10000).slice(-6);
+  // После шести переключений с пустого квадратика он снова пустой.
+  if (toggles.length === 6 && !e.target.checked && secretRange()) {
+    secret = true;
+    toggles = [];
+    e.target.classList.add('secret');
+  }
+});
 function numLabel() {
   let a = Number($('num-min').value), b = Number($('num-max').value);
   const n = parseInt($('num-count').value, 10) || 1;
@@ -220,6 +243,8 @@ $('num-form').addEventListener('submit', (ev) => {
       sw.set(j, sw.has(i) ? sw.get(i) : i);
       res.push(vj + min);
     }
+  } else if (secret && min === 1 && max === 67 && count === 1) {
+    res = [SECRET_LIST[randBelow(SECRET_LIST.length)]];
   } else res = Array.from({ length: count }, () => randInt(min, max));
   if ($('num-sort').checked) res.sort((a, b) => a - b);
 

@@ -77,6 +77,7 @@ a:hover { color: var(--red); }
 .field.inline { flex-direction: row; align-items: center; gap: var(--s8); }
 .check { display: flex; align-items: center; gap: var(--s8); cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--ink); margin: 0; }
+.check input.secret { outline: 2px solid #1F5BD8; outline-offset: 1px; border-radius: 3px; }
 
 input[type=number], select {
   font: 400 var(--f16)/1.25 var(--mono);
