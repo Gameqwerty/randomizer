@@ -1,423 +1,471 @@
 'use strict';
 
 /* ================= Случайность ================= */
-// Равномерное целое в [0, n) без перекоса по модулю, на crypto.getRandomValues.
-const buf = new Uint32Array(2);
+// Равномерное целое в [0, n) без перекоса по модулю.
+const rbuf = new Uint32Array(2);
 function randBelow(n) {
   if (!Number.isSafeInteger(n) || n <= 0) throw new Error('bad range');
   if (n === 1) return 0;
   if (n <= 2 ** 32) {
     const limit = Math.floor(2 ** 32 / n) * n;
-    for (;;) {
-      crypto.getRandomValues(buf);
-      if (buf[0] < limit) return buf[0] % n;
-    }
+    for (;;) { crypto.getRandomValues(rbuf); if (rbuf[0] < limit) return rbuf[0] % n; }
   }
-  // Диапазоны больше 2^32: собираем 53-битное число.
   const limit = Math.floor(2 ** 53 / n) * n;
   for (;;) {
-    crypto.getRandomValues(buf);
-    const r = (buf[0] & 0x1fffff) * 2 ** 32 + buf[1];
+    crypto.getRandomValues(rbuf);
+    const r = (rbuf[0] & 0x1fffff) * 2 ** 32 + rbuf[1];
     if (r < limit) return r % n;
   }
 }
 const randInt = (min, max) => min + randBelow(max - min + 1);
-function shuffle(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = randBelow(i + 1);
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = randBelow(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
 }
 
 /* ================= Утилиты ================= */
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const timeStr = () => new Date().toLocaleTimeString('ru-RU');
-const fmt = (n) => n.toLocaleString('ru-RU');
-function pushHistory(listEl, text, max = 30) {
-  const li = document.createElement('li');
-  const t = document.createElement('span');
-  t.className = 'time';
-  t.textContent = timeStr();
-  li.append(t, document.createTextNode(text));
-  listEl.prepend(li);
-  while (listEl.children.length > max) listEl.lastChild.remove();
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const nf = new Intl.NumberFormat('ru-RU', { useGrouping: 'min2' });
+const fmt = (n) => nf.format(n);
+const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n));
+const pct = (x) => (x * 100).toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+function plural(n, one, few, many) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b === 1) return one;
+  if (b >= 2 && b <= 4) return few;
+  return many;
 }
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
 
-/* ================= Вкладки ================= */
-const TABS = ['dice', 'number', 'coin', 'cards', 'casino'];
-function showTab(name) {
-  if (!TABS.includes(name)) name = 'dice';
-  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
-  TABS.forEach((t) => { $('panel-' + t).hidden = t !== name; });
+/* ================= Журнал ================= */
+const KIND_NAMES = { dice: 'кубики', number: 'число', coin: 'монетка', cards: 'карта', casino: 'казино' };
+let journal = store.get('rnd_journal', []);
+if (!Array.isArray(journal)) journal = [];
+const JOURNAL_MAX = 500;
+
+function timeOf(ts) {
+  const d = new Date(ts), now = new Date();
+  const t = d.toLocaleTimeString('ru-RU');
+  return d.toDateString() === now.toDateString() ? t : d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + ' ' + t.slice(0, 5);
 }
-document.querySelectorAll('.tab').forEach((b) =>
-  b.addEventListener('click', () => { history.replaceState(null, '', '#' + b.dataset.tab); showTab(b.dataset.tab); }));
-window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
-showTab(location.hash.slice(1));
+function rowHtml(e, fresh) {
+  const res = esc(e.res).replace(/[♥♦]/g, '<span class="red">$&</span>');
+  const delta = e.delta === undefined ? '' : `<span class="${e.delta > 0 ? 'plus' : e.delta < 0 ? 'minus' : ''}">${signed(e.delta)}</span>`;
+  return `<tr${fresh ? ' class="fresh"' : ''}>` +
+    `<td class="t" title="${esc(new Date(e.ts).toLocaleString('ru-RU'))}">${timeOf(e.ts)}</td>` +
+    `<td class="k">${esc(e.what)}</td>` +
+    `<td class="r">${res}</td>` +
+    `<td class="num">${delta}</td>` +
+    `<td class="num">${e.bal === undefined ? '' : fmt(e.bal)}</td></tr>`;
+}
+function renderJournal(freshTs) {
+  const f = $('journal-filter').value;
+  const rows = journal.filter((e) => !f || e.kind === f);
+  $('journal-body').innerHTML = rows.map((e) => rowHtml(e, e.ts === freshTs)).join('');
+  $('journal-empty').hidden = rows.length > 0;
+  document.querySelector('.ledger').hidden = rows.length === 0;
+  $('journal-empty').textContent = journal.length
+    ? 'В этом разделе записей нет.'
+    : 'Пока пусто. Брось кубики или вытяни карту, и здесь появится первая строка.';
+}
+function log(kind, what, res, delta, bal) {
+  const e = { ts: Date.now(), kind, what, res };
+  if (delta !== undefined) { e.delta = delta; e.bal = bal; }
+  journal.unshift(e);
+  if (journal.length > JOURNAL_MAX) journal.length = JOURNAL_MAX;
+  store.set('rnd_journal', journal);
+  $('journal-note').textContent = '';
+  renderJournal(e.ts);
+}
+$('journal-filter').addEventListener('change', () => renderJournal());
+$('journal-copy').addEventListener('click', async () => {
+  const f = $('journal-filter').value;
+  const rows = journal.filter((e) => !f || e.kind === f);
+  if (!rows.length) { $('journal-note').textContent = 'Копировать нечего: журнал пуст.'; return; }
+  const text = rows.map((e) => [new Date(e.ts).toLocaleString('ru-RU'), e.what, e.res,
+    e.delta === undefined ? '' : signed(e.delta), e.bal === undefined ? '' : e.bal].join('\t')).join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    $('journal-note').textContent = `Скопировано ${rows.length} ${plural(rows.length, 'строка', 'строки', 'строк')}, можно вставить в чат или таблицу.`;
+  } catch {
+    $('journal-note').textContent = 'Браузер не дал доступ к буферу обмена.';
+  }
+});
+$('journal-clear').addEventListener('click', () => {
+  if (!journal.length) return;
+  if (!confirm(`Удалить из журнала ${journal.length} ${plural(journal.length, 'запись', 'записи', 'записей')}? Вернуть их не получится.`)) return;
+  journal = [];
+  store.set('rnd_journal', journal);
+  $('journal-note').textContent = 'Журнал очищен. Фишки и остаток в казино не изменились.';
+  renderJournal();
+});
+renderJournal();
 
 /* ================= Кубики ================= */
-const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-function dieEl(value, sides) {
-  const d = document.createElement('div');
-  if (sides === 6) {
-    d.className = 'die pips';
-    for (let i = 0; i < 9; i++) {
-      const c = document.createElement('div');
-      if (PIPS[value].includes(i)) c.className = 'pip';
-      d.append(c);
-    }
-  } else {
-    d.className = 'die poly';
-    d.textContent = value;
-    const s = document.createElement('span');
-    s.className = 'sides';
-    s.textContent = 'd' + sides;
-    d.append(s);
-  }
-  return d;
-}
-let diceBusy = false;
-$('dice-roll').addEventListener('click', async () => {
-  if (diceBusy) return;
+const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+function diceParams() {
   const count = Math.min(20, Math.max(1, parseInt($('dice-count').value, 10) || 1));
   const sides = parseInt($('dice-sides').value, 10);
   const mod = parseInt($('dice-mod').value, 10) || 0;
+  return { count, sides, mod, code: `${count}d${sides}${mod > 0 ? '+' + mod : mod < 0 ? '−' + -mod : ''}` };
+}
+function dieEl(v, sides) {
+  const d = document.createElement('span');
+  d.className = 'die';
+  d.setAttribute('aria-label', String(v));
+  if (sides === 6) {
+    d.classList.add('pips');
+    for (let i = 0; i < 9; i++) {
+      const c = document.createElement('span');
+      if (PIPS[v].includes(i)) c.className = 'pip';
+      d.append(c);
+    }
+  } else d.textContent = v;
+  return d;
+}
+const updateDiceBtn = () => { $('dice-btn').textContent = 'Бросить ' + diceParams().code; };
+['dice-count', 'dice-sides', 'dice-mod'].forEach((id) => $(id).addEventListener('input', updateDiceBtn));
+$('dice-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const { count, sides, mod, code } = diceParams();
   $('dice-count').value = count;
-  diceBusy = true;
-  const area = $('dice-area');
-  for (let t = 0; t < 7; t++) {
-    area.replaceChildren(...Array.from({ length: count }, () => dieEl(randInt(1, sides), sides)));
-    await sleep(55);
-  }
   const vals = Array.from({ length: count }, () => randInt(1, sides));
-  area.replaceChildren(...vals.map((v) => { const e = dieEl(v, sides); e.classList.add('rolling'); return e; }));
-  const sum = vals.reduce((a, b) => a + b, 0);
-  const total = sum + mod;
-  const modStr = mod ? (mod > 0 ? ` + ${mod}` : ` − ${-mod}`) : '';
-  $('dice-total').innerHTML = count > 1 || mod
-    ? `Сумма: <b>${total}</b>${count > 1 || mod ? ` <span class="note">(${vals.join(' + ')}${modStr})</span>` : ''}`
-    : `Выпало: <b>${total}</b>`;
-  pushHistory($('dice-history'), `${count}d${sides}${mod ? (mod > 0 ? '+' + mod : mod) : ''}: [${vals.join(', ')}] = ${total}`);
-  diceBusy = false;
+  const total = vals.reduce((a, b) => a + b, 0) + mod;
+  $('dice-out').hidden = false;
+  $('dice-faces').replaceChildren(...vals.map((v) => dieEl(v, sides)));
+  const parts = vals.join(' + ') + (mod ? (mod > 0 ? ' + ' + mod : ' − ' + -mod) : '');
+  $('dice-sum').innerHTML = count === 1 && !mod ? `Выпало <b>${total}</b>` : `Сумма <b>${total}</b> = ${parts}`;
+  log('dice', code, count === 1 && !mod ? String(total) : `${parts} = ${total}`);
 });
+updateDiceBtn();
 
-/* ================= Случайное число ================= */
-$('num-go').addEventListener('click', () => {
+/* ================= Число ================= */
+function numLabel() {
+  let a = Number($('num-min').value), b = Number($('num-max').value);
+  const n = parseInt($('num-count').value, 10) || 1;
+  if (a > b) [a, b] = [b, a];
+  return n === 1 ? `Выбрать число от ${a} до ${b}` : `Выбрать ${n} ${plural(n, 'число', 'числа', 'чисел')} от ${a} до ${b}`;
+}
+['num-min', 'num-max', 'num-count'].forEach((id) => $(id).addEventListener('input', () => { $('num-btn').textContent = numLabel(); }));
+$('num-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
   const err = $('num-error');
+  const fail = (msg, id) => { err.textContent = msg; if (id) $(id).setAttribute('aria-invalid', 'true'); };
   err.textContent = '';
-  let min = Number($('num-min').value);
-  let max = Number($('num-max').value);
-  const count = parseInt($('num-count').value, 10);
+  ['num-min', 'num-max', 'num-count'].forEach((id) => $(id).removeAttribute('aria-invalid'));
+  let min = Number($('num-min').value), max = Number($('num-max').value);
+  const count = Number($('num-count').value);
   const unique = $('num-unique').checked;
-  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) { err.textContent = 'Введи целые числа.'; return; }
+  if ($('num-min').value === '' || !Number.isSafeInteger(min)) return fail('В поле «От» нужно целое число.', 'num-min');
+  if ($('num-max').value === '' || !Number.isSafeInteger(max)) return fail('В поле «До» нужно целое число.', 'num-max');
   if (min > max) [min, max] = [max, min];
   const range = max - min + 1;
-  if (!Number.isSafeInteger(range)) { err.textContent = 'Слишком большой промежуток.'; return; }
-  if (!(count >= 1 && count <= 1000)) { err.textContent = 'Количество — от 1 до 1000.'; return; }
-  if (unique && count > range) { err.textContent = `Без повторов можно получить не больше ${fmt(range)} чисел.`; return; }
+  if (!Number.isSafeInteger(range)) return fail('Промежуток слишком большой: разница должна быть меньше 9 квадриллионов.', 'num-max');
+  if (!Number.isInteger(count) || count < 1 || count > 1000) return fail('Чисел можно выбрать от 1 до 1000 за раз.', 'num-count');
+  if (unique && count > range) return fail(`Без повторов от ${min} до ${max} есть только ${fmt(range)} ${plural(range, 'число', 'числа', 'чисел')}.`, 'num-count');
 
   let res;
   if (unique) {
-    // Частичная тасовка Фишера–Йетса на «разреженном» массиве — работает для любого размера промежутка.
-    const swaps = new Map();
+    // Частичная тасовка Фишера–Йетса на разреженном массиве: работает для любого промежутка.
+    const sw = new Map();
     res = [];
     for (let i = 0; i < count; i++) {
       const j = i + randBelow(range - i);
-      const vj = swaps.has(j) ? swaps.get(j) : j;
-      swaps.set(j, swaps.has(i) ? swaps.get(i) : i);
+      const vj = sw.has(j) ? sw.get(j) : j;
+      sw.set(j, sw.has(i) ? sw.get(i) : i);
       res.push(vj + min);
     }
-  } else {
-    res = Array.from({ length: count }, () => randInt(min, max));
-  }
+  } else res = Array.from({ length: count }, () => randInt(min, max));
   if ($('num-sort').checked) res.sort((a, b) => a - b);
 
-  const out = $('num-result');
+  const out = $('num-out');
   out.classList.toggle('many', res.length > 1);
   out.textContent = res.join(', ');
-  out.classList.remove('rolling'); void out.offsetWidth; out.classList.add('rolling');
-  pushHistory($('num-history'), `[${min}…${max}] → ${res.join(', ')}`);
+  log('number', `${min}–${max}${count > 1 ? ` × ${count}` : ''}${unique && count > 1 ? ', без повторов' : ''}`, res.join(', '));
 });
 
 /* ================= Монетка ================= */
-const coinStats = store.get('rnd_coin', { heads: 0, tails: 0, streak: 0, last: null });
-let coinRot = 0;
-let coinBusy = false;
-function renderCoinStats() {
-  const total = coinStats.heads + coinStats.tails;
-  const pct = (n) => (total ? ((n / total) * 100).toFixed(1) : '0.0') + '%';
-  const last = coinStats.last === null ? '' : (coinStats.last ? 'решек' : 'орлов');
-  $('coin-stats').innerHTML =
-    `<span>Бросков: <b>${total}</b></span>` +
-    `<span>Орёл: <b>${coinStats.heads}</b> (${pct(coinStats.heads)})</span>` +
-    `<span>Решка: <b>${coinStats.tails}</b> (${pct(coinStats.tails)})</span>` +
-    (total ? `<span>Серия: <b>${coinStats.streak}</b> ${last} подряд</span>` : '');
+const coin = store.get('rnd_coin', { heads: 0, tails: 0, streak: 0, last: null });
+function renderCoin() {
+  const n = coin.heads + coin.tails;
+  if (!n) { $('coin-stats').textContent = ''; return; }
+  const last = coin.last ? plural(coin.streak, 'решка', 'решки', 'решек') : plural(coin.streak, 'орёл', 'орла', 'орлов');
+  $('coin-stats').textContent =
+    `${n} ${plural(n, 'бросок', 'броска', 'бросков')}: орёл ${coin.heads} (${pct(coin.heads / n)}), решка ${coin.tails} (${pct(coin.tails / n)}). ` +
+    (coin.streak > 1 ? `Сейчас ${coin.streak} ${last} подряд.` : '') +
+    ' ';
+  const reset = document.createElement('button');
+  reset.type = 'button';
+  reset.className = 'link';
+  reset.textContent = 'Обнулить счёт';
+  reset.addEventListener('click', () => { Object.assign(coin, { heads: 0, tails: 0, streak: 0, last: null }); store.set('rnd_coin', coin); renderCoin(); });
+  $('coin-stats').append(reset);
 }
-renderCoinStats();
-$('coin-flip').addEventListener('click', async () => {
-  if (coinBusy) return;
-  coinBusy = true;
-  $('coin-flip').disabled = true;
+$('coin-btn').addEventListener('click', () => {
   const tails = randBelow(2) === 1;
-  coinRot = coinRot - (coinRot % 360) + 360 * 5 + (tails ? 180 : 0);
-  $('coin').style.transform = `rotateY(${coinRot}deg)`;
-  $('coin-result').textContent = '…';
-  await sleep(1650);
-  $('coin-result').innerHTML = `Выпал${tails ? 'а' : ''}: <b>${tails ? 'Решка' : 'Орёл'}</b>`;
-  coinStats[tails ? 'tails' : 'heads']++;
-  coinStats.streak = coinStats.last === tails ? coinStats.streak + 1 : 1;
-  coinStats.last = tails;
-  store.set('rnd_coin', coinStats);
-  renderCoinStats();
-  $('coin-flip').disabled = false;
-  coinBusy = false;
+  coin[tails ? 'tails' : 'heads']++;
+  coin.streak = coin.last === tails ? coin.streak + 1 : 1;
+  coin.last = tails;
+  store.set('rnd_coin', coin);
+  $('coin-res').hidden = false;
+  $('coin-word').textContent = tails ? 'решка' : 'орёл';
+  renderCoin();
+  log('coin', 'монетка', (tails ? 'решка' : 'орёл') + (coin.streak > 1 ? `, ${coin.streak}-й раз подряд` : ''));
 });
-$('coin-reset').addEventListener('click', () => {
-  Object.assign(coinStats, { heads: 0, tails: 0, streak: 0, last: null });
-  store.set('rnd_coin', coinStats);
-  renderCoinStats();
-});
+renderCoin();
 
 /* ================= Карты ================= */
 const SUITS = ['♠', '♥', '♦', '♣'];
-const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'В', 'Д', 'К', 'Т'];
 const SUIT_NAMES = { '♠': 'пик', '♥': 'червей', '♦': 'бубен', '♣': 'треф' };
-const RANK_NAMES = { A: 'Туз', J: 'Валет', Q: 'Дама', K: 'Король' };
+const RANK_NAMES = { 'В': 'валет', 'Д': 'дама', 'К': 'король', 'Т': 'туз' };
 function makeDeck(type) {
-  const ranks = type === 36 ? RANKS.filter((r) => !['2', '3', '4', '5'].includes(r)) : RANKS;
-  const deck = [];
-  for (const s of SUITS) for (const r of ranks) deck.push({ rank: r, suit: s });
-  if (type === 54) deck.push({ joker: true, red: true }, { joker: true, red: false });
-  return deck;
+  const ranks = type === 36 ? RANKS.slice(4) : RANKS;
+  const d = [];
+  for (const s of SUITS) for (const r of ranks) d.push({ rank: r, suit: s });
+  if (type === 54) d.push({ joker: true, red: true }, { joker: true, red: false });
+  return d;
 }
-function cardName(c) {
-  if (c.joker) return (c.red ? 'Красный' : 'Чёрный') + ' джокер';
-  return `${RANK_NAMES[c.rank] || c.rank} ${SUIT_NAMES[c.suit]}`;
-}
-function cardEl(c, hidden = false) {
-  const el = document.createElement('div');
+const short = (c) => (c.joker ? (c.red ? 'красный джокер' : 'чёрный джокер') : c.rank + c.suit);
+const fullName = (c) => (c.joker ? short(c) : `${RANK_NAMES[c.rank] || c.rank} ${SUIT_NAMES[c.suit]}`);
+function cardEl(c, faceDown = false) {
+  const el = document.createElement('span');
   el.className = 'card';
-  if (hidden) { el.classList.add('back'); return el; }
-  el.title = cardName(c);
+  if (faceDown) { el.classList.add('back'); el.setAttribute('aria-label', 'карта рубашкой вверх'); return el; }
+  el.setAttribute('aria-label', fullName(c));
+  el.title = fullName(c);
   if (c.joker) {
     el.classList.add('joker');
     if (c.red) el.classList.add('red');
-    el.innerHTML = '<div class="corner tl">★</div><div class="center">🃏<br>JOKER</div><div class="corner br">★</div>';
-    return el;
+    el.innerHTML = '<span class="ix">Дж</span><span class="pip-big">джокер</span>';
+  } else {
+    if (c.suit === '♥' || c.suit === '♦') el.classList.add('red');
+    el.innerHTML = `<span class="ix">${c.rank}<br>${c.suit}</span><span class="pip-big">${c.suit}</span>`;
   }
-  if (c.suit === '♥' || c.suit === '♦') el.classList.add('red');
-  el.innerHTML =
-    `<div class="corner tl">${c.rank}<br>${c.suit}</div>` +
-    `<div class="center">${c.suit}</div>` +
-    `<div class="corner br">${c.rank}<br>${c.suit}</div>`;
   return el;
 }
 let deck = [];
-function resetDeck() {
-  deck = shuffle(makeDeck(parseInt($('deck-type').value, 10)));
-  $('drawn-cards').replaceChildren();
-  $('drawn-history').replaceChildren();
-  updateDeckInfo('Колода перемешана.');
+let deckSize = 52;
+function deckInfo() {
+  $('deck-info').textContent = deck.length ? `В колоде ${deck.length} из ${deckSize}.` : `Колода кончилась: все ${deckSize} карт вытянуты. Собери её заново.`;
+  $('draw-btn').disabled = !deck.length;
 }
-function updateDeckInfo(prefix = '') {
-  $('deck-info').textContent = `${prefix} Осталось в колоде: ${deck.length}`.trim();
+function resetDeck(logIt) {
+  deckSize = parseInt($('deck-type').value, 10);
+  deck = shuffle(makeDeck(deckSize));
+  $('drawn').replaceChildren();
+  deckInfo();
+  if (logIt) log('cards', `колода ${deckSize}`, 'собрана и перемешана');
 }
-$('deck-type').addEventListener('change', resetDeck);
-$('deck-reset').addEventListener('click', resetDeck);
-$('draw-btn').addEventListener('click', () => {
-  if (!deck.length) { updateDeckInfo('Колода пуста — перемешай её.'); return; }
+const updateDrawBtn = () => {
+  const n = Math.max(1, parseInt($('draw-count').value, 10) || 1);
+  $('draw-btn').textContent = `Вытянуть ${n} ${plural(n, 'карту', 'карты', 'карт')}`;
+};
+$('draw-count').addEventListener('input', updateDrawBtn);
+$('deck-type').addEventListener('change', () => resetDeck(true));
+$('deck-reset').addEventListener('click', () => resetDeck(true));
+$('card-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  if (!deck.length) return;
   const want = Math.max(1, parseInt($('draw-count').value, 10) || 1);
-  const n = Math.min(want, deck.length);
-  // Перенести прошлые карты в историю
-  const hist = $('drawn-history');
-  [...$('drawn-cards').children].reverse().forEach((el) => hist.prepend(el));
-  const drawn = deck.splice(0, n);
-  $('drawn-cards').replaceChildren(...drawn.map((c, i) => {
-    const el = cardEl(c);
-    el.style.animationDelay = i * 0.06 + 's';
-    return el;
-  }));
-  const names = drawn.map(cardName).join(', ');
-  updateDeckInfo(n < want ? `Карт хватило только на ${n}: ${names}.` : `${names}.`);
+  const drawn = deck.splice(0, Math.min(want, deck.length));
+  $('drawn').replaceChildren(...drawn.map((c) => cardEl(c)));
+  deckInfo();
+  if (drawn.length < want) $('deck-info').textContent = `Хватило только на ${drawn.length}. ` + $('deck-info').textContent;
+  log('cards', `колода ${deckSize}`, drawn.map(short).join(', '));
 });
-resetDeck();
+updateDrawBtn();
+resetDeck(false);
 
-/* ================= Казино: баланс ================= */
-const START_BALANCE = 1000;
-let balance = store.get('rnd_balance', START_BALANCE);
-if (!Number.isFinite(balance) || balance < 0) balance = START_BALANCE;
+/* ================= Казино: фишки и итоги ================= */
+const START = 1000;
+let balance = store.get('rnd_balance', START);
+if (!Number.isFinite(balance) || balance < 0) balance = START;
+let balHist = store.get('rnd_balhist', [balance]);
+const GAMES = { roulette: 'Рулетка', slots: 'Слоты', blackjack: 'Блэкджек' };
+const emptyStats = () => ({ roulette: { n: 0, staked: 0, paid: 0 }, slots: { n: 0, staked: 0, paid: 0 }, blackjack: { n: 0, staked: 0, paid: 0 } });
+let stats = store.get('rnd_casino', emptyStats());
+
 function setBalance(v) {
   balance = Math.max(0, Math.floor(v));
   store.set('rnd_balance', balance);
   $('balance').textContent = fmt(balance);
 }
-setBalance(balance);
-$('bank-reset').addEventListener('click', () => setBalance(START_BALANCE));
-function readBet(inputId, msgEl) {
-  const bet = parseInt($(inputId).value, 10);
-  if (!(bet >= 1)) { setMsg(msgEl, 'Ставка должна быть не меньше 1.', 'lose'); return null; }
-  if (bet > balance) {
-    setMsg(msgEl, balance ? `Не хватает фишек: на балансе ${fmt(balance)}.` : 'Фишки кончились — нажми «Сбросить баланс».', 'lose');
-    return null;
+function drawSpark() {
+  const svg = $('spark');
+  const pts = balHist.slice(-60);
+  if (pts.length < 2) { svg.innerHTML = ''; return; }
+  const W = 120, H = 24, lo = Math.min(...pts, START), hi = Math.max(...pts, START);
+  const y = (v) => (hi === lo ? H / 2 : H - 2 - ((v - lo) / (hi - lo)) * (H - 4));
+  const x = (i) => (i / (pts.length - 1)) * W;
+  svg.innerHTML = `<line x1="0" x2="${W}" y1="${y(START)}" y2="${y(START)}"></line>` +
+    `<polyline points="${pts.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"></polyline>`;
+}
+function settle(game, staked, paid, res) {
+  // Ставка уже списана; здесь зачисляем выигрыш и пишем строку.
+  setBalance(balance + paid);
+  const s = stats[game];
+  s.n++; s.staked += staked; s.paid += paid;
+  store.set('rnd_casino', stats);
+  balHist.push(balance);
+  if (balHist.length > 200) balHist = balHist.slice(-200);
+  store.set('rnd_balhist', balHist);
+  drawSpark();
+  renderStats();
+  log('casino', GAMES[game].toLowerCase(), res, paid - staked, balance);
+}
+function canStake(amount, outEl) {
+  if (!(amount >= 1)) { outEl.textContent = 'Ставка — хотя бы 1 фишка.'; return false; }
+  if (amount > balance) {
+    outEl.innerHTML = balance
+      ? `Столько нет: у тебя ${fmt(balance)} ${plural(balance, 'фишка', 'фишки', 'фишек')}.`
+      : 'Фишки кончились. Можно начать заново с 1000, кнопка выше.';
+    return false;
   }
-  return bet;
+  return true;
 }
-function setMsg(el, html, cls = '') {
-  el.className = 'result-line' + (cls ? ' ' + cls : '');
-  el.innerHTML = html;
-}
-
-let casinoBusy = false; // не даём переключать игры посреди раунда
-document.querySelectorAll('.subtab').forEach((b) => b.addEventListener('click', () => {
-  if (casinoBusy) return;
-  document.querySelectorAll('.subtab').forEach((x) => x.classList.toggle('active', x === b));
-  ['slots', 'roulette', 'blackjack'].forEach((g) => { $('game-' + g).hidden = g !== b.dataset.game; });
-}));
+let busy = false;
 
 /* ================= Слоты ================= */
-const SLOT_SYMBOLS = [
-  { s: '🍒', w: 30, pay: 5 },
-  { s: '🍋', w: 25, pay: 8 },
-  { s: '🍊', w: 20, pay: 10 },
-  { s: '🍇', w: 12, pay: 20 },
-  { s: '🔔', w: 7, pay: 40 },
-  { s: '⭐', w: 4, pay: 80 },
-  { s: '💎', w: 2, pay: 500 },
+const SLOT = [
+  { s: '♣', w: 30, pay: 5 },
+  { s: '♦', w: 25, pay: 8 },
+  { s: '♥', w: 20, pay: 10 },
+  { s: '♠', w: 12, pay: 20 },
+  { s: 'BAR', w: 7, pay: 40 },
+  { s: '★', w: 4, pay: 80 },
+  { s: '7', w: 2, pay: 500 },
 ];
-const SLOT_TOTAL = SLOT_SYMBOLS.reduce((a, x) => a + x.w, 0);
-function pickSymbol() {
-  let r = randBelow(SLOT_TOTAL);
-  for (const x of SLOT_SYMBOLS) { if (r < x.w) return x; r -= x.w; }
-  return SLOT_SYMBOLS[0];
+const PAIR = 1.2;
+const SLOT_W = SLOT.reduce((a, x) => a + x.w, 0);
+const SLOT_RTP = SLOT.reduce((a, x) => { const p = x.w / SLOT_W; return a + p ** 3 * x.pay + 3 * p * p * (1 - p) * PAIR; }, 0);
+const RULES_RTP = { roulette: 36 / 37, slots: SLOT_RTP, blackjack: null };
+const isRedSym = (s) => s === '♦' || s === '♥' || s === '7';
+function setReel(el, sym) {
+  el.textContent = sym;
+  el.classList.toggle('red', isRedSym(sym));
+  el.classList.toggle('small', sym.length > 1);
 }
-$('slots-spin').addEventListener('click', async () => {
-  if (casinoBusy) return;
-  const msg = $('slots-msg');
-  const bet = readBet('slots-bet', msg);
-  if (bet === null) return;
-  casinoBusy = true;
-  $('slots-spin').disabled = true;
+$('paytable').innerHTML = [...SLOT].reverse().map((x) =>
+  `<tr><td${isRedSym(x.s) ? ' class="minus"' : ''}>${x.s} ${x.s} ${x.s}</td><td>${x.pay}</td></tr>`).join('') +
+  `<tr><td>любые два</td><td>${String(PAIR).replace('.', ',')}</td></tr>`;
+function pickSym() {
+  let r = randBelow(SLOT_W);
+  for (const x of SLOT) { if (r < x.w) return x; r -= x.w; }
+  return SLOT[0];
+}
+$('slots-bet').addEventListener('input', () => { $('slots-btn').textContent = `Крутить за ${parseInt($('slots-bet').value, 10) || 0}`; });
+$('slots-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (busy) return;
+  const out = $('slots-out');
+  const bet = parseInt($('slots-bet').value, 10);
+  if (!canStake(bet, out)) return;
+  busy = true;
+  $('slots-btn').disabled = true;
   setBalance(balance - bet);
-  setMsg(msg, 'Крутим…');
-  const result = [pickSymbol(), pickSymbol(), pickSymbol()];
-  const reels = [0, 1, 2].map((i) => $('reel-' + i));
-  reels.forEach((r) => r.classList.add('spin'));
-  const stopped = [false, false, false];
-  const timer = setInterval(() => {
-    reels.forEach((r, i) => { if (!stopped[i]) r.textContent = SLOT_SYMBOLS[randBelow(SLOT_SYMBOLS.length)].s; });
-  }, 70);
-  for (let i = 0; i < 3; i++) {
-    await sleep(i === 0 ? 700 : 350);
-    stopped[i] = true;
-    reels[i].classList.remove('spin');
-    reels[i].textContent = result[i].s;
-  }
-  clearInterval(timer);
-
-  const [a, b, c] = result;
+  const res = [pickSym(), pickSym(), pickSym()];
+  const reels = [...$('reels').children];
+  if (!reduceMotion.matches) {
+    reels.forEach((r) => setReel(r, ''));
+    for (let i = 0; i < 3; i++) { await sleep(120); setReel(reels[i], res[i].s); }
+  } else reels.forEach((r, i) => setReel(r, res[i].s));
+  const [a, b, c] = res;
   let win = 0;
   if (a === b && b === c) win = bet * a.pay;
-  else if (a === b || b === c || a === c) win = Math.floor(bet * 1.2);
-  setBalance(balance + win);
-  if (a === b && b === c) setMsg(msg, `🎉 Три ${a.s}! Выигрыш ${fmt(win)} (×${a.pay})`, 'win');
-  else if (win) setMsg(msg, `Пара! Выигрыш ${fmt(win)}`, 'win');
-  else setMsg(msg, `Мимо. −${fmt(bet)}`, 'lose');
-  $('slots-spin').disabled = false;
-  casinoBusy = false;
+  else if (a === b || b === c || a === c) win = Math.floor(bet * PAIR);
+  const line = res.map((x) => x.s).join(' ');
+  if (a === b && b === c) out.innerHTML = `Три ${a.s}: выплата <b class="plus">${fmt(win)}</b>`;
+  else if (win) out.innerHTML = `Пара: выплата <b>${fmt(win)}</b>, чистыми ${signed(win - bet)}`;
+  else out.innerHTML = `Ничего не совпало: <b class="minus">${signed(-bet)}</b>`;
+  settle('slots', bet, win, `${line}, ставка ${fmt(bet)}`);
+  $('slots-btn').disabled = false;
+  busy = false;
 });
 
-/* ================= Рулетка (европейская, один зеро) ================= */
+/* ================= Рулетка (европейская, одно зеро) ================= */
 const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-const colorOf = (n) => (n === 0 ? 'green' : REDS.has(n) ? 'red' : 'black');
-const COLORS = { green: '#188a4c', red: '#b3242a', black: '#1a1a1a' };
+const colorOf = (n) => (n === 0 ? 'zero' : REDS.has(n) ? 'red' : 'black');
+const COLOR_WORD = { zero: 'зеро', red: 'красное', black: 'чёрное' };
 const STEP = 360 / WHEEL.length;
 
-(function drawWheel() {
-  const cv = $('wheel');
-  const ctx = cv.getContext('2d');
-  const W = cv.width, c = W / 2, R = c - 2;
+function drawWheel() {
+  const cv = $('wheel'), ctx = cv.getContext('2d');
+  const css = getComputedStyle(document.documentElement);
+  const C = { zero: css.getPropertyValue('--felt').trim(), red: css.getPropertyValue('--red').trim(), black: css.getPropertyValue('--ink').trim() };
+  const W = cv.width, c = W / 2, R = c;
+  ctx.clearRect(0, 0, W, W);
   WHEEL.forEach((n, k) => {
-    const mid = (-90 + k * STEP) * Math.PI / 180;
-    const half = (STEP / 2) * Math.PI / 180;
-    ctx.beginPath();
-    ctx.moveTo(c, c);
-    ctx.arc(c, c, R, mid - half, mid + half);
-    ctx.closePath();
-    ctx.fillStyle = COLORS[colorOf(n)];
-    ctx.fill();
-    ctx.strokeStyle = '#d4af37';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.save();
-    ctx.translate(c, c);
-    ctx.rotate(mid + Math.PI / 2);
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 15px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(String(n), 0, -R + 22);
+    const mid = ((-90 + k * STEP) * Math.PI) / 180, half = ((STEP / 2) * Math.PI) / 180;
+    ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, R, mid - half, mid + half); ctx.closePath();
+    ctx.fillStyle = C[colorOf(n)]; ctx.fill();
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.save(); ctx.translate(c, c); ctx.rotate(mid + Math.PI / 2);
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '22px "PT Mono", monospace'; ctx.textAlign = 'center';
+    ctx.fillText(String(n), 0, -R + 30);
     ctx.restore();
   });
-  // Центр
-  const g = ctx.createRadialGradient(c, c, 5, c, c, R * 0.55);
-  g.addColorStop(0, '#8a6a2f');
-  g.addColorStop(1, '#3b2a12');
-  ctx.beginPath();
-  ctx.arc(c, c, R * 0.55, 0, Math.PI * 2);
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.strokeStyle = '#d4af37';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-})();
+  ctx.beginPath(); ctx.arc(c, c, R * 0.58, 0, Math.PI * 2);
+  ctx.fillStyle = css.getPropertyValue('--desk').trim(); ctx.fill();
+  ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.stroke();
+}
+drawWheel();
+// Шрифт мог загрузиться позже: перерисуем цифры.
+document.fonts?.ready.then(drawWheel);
 
 const OUTSIDE = [
-  { key: 'd1', label: '1–12', col: '2 / 6', row: 4, mult: 3, test: (n) => n >= 1 && n <= 12 },
-  { key: 'd2', label: '13–24', col: '6 / 10', row: 4, mult: 3, test: (n) => n >= 13 && n <= 24 },
-  { key: 'd3', label: '25–36', col: '10 / 14', row: 4, mult: 3, test: (n) => n >= 25 },
-  { key: 'low', label: '1–18', col: '2 / 4', row: 5, mult: 2, test: (n) => n >= 1 && n <= 18 },
-  { key: 'even', label: 'Чёт', col: '4 / 6', row: 5, mult: 2, test: (n) => n !== 0 && n % 2 === 0 },
-  { key: 'red', label: '🔴 Красное', col: '6 / 8', row: 5, mult: 2, test: (n) => colorOf(n) === 'red' },
-  { key: 'black', label: '⚫ Чёрное', col: '8 / 10', row: 5, mult: 2, test: (n) => colorOf(n) === 'black' },
-  { key: 'odd', label: 'Нечёт', col: '10 / 12', row: 5, mult: 2, test: (n) => n % 2 === 1 },
-  { key: 'high', label: '19–36', col: '12 / 14', row: 5, mult: 2, test: (n) => n >= 19 },
+  { key: 'd1', label: '1–12', name: '1–12', c: '2 / 6', r: '4', mc: '4', mr: '2 / 6', mult: 3, test: (n) => n >= 1 && n <= 12 },
+  { key: 'd2', label: '13–24', name: '13–24', c: '6 / 10', r: '4', mc: '4', mr: '6 / 10', mult: 3, test: (n) => n >= 13 && n <= 24 },
+  { key: 'd3', label: '25–36', name: '25–36', c: '10 / 14', r: '4', mc: '4', mr: '10 / 14', mult: 3, test: (n) => n >= 25 },
+  { key: 'low', label: '1–18', name: '1–18', c: '2 / 4', r: '5', mc: '5', mr: '2 / 4', mult: 2, test: (n) => n >= 1 && n <= 18 },
+  { key: 'even', label: 'Чёт', name: 'чёт', c: '4 / 6', r: '5', mc: '5', mr: '4 / 6', mult: 2, test: (n) => n !== 0 && n % 2 === 0 },
+  { key: 'red', label: 'Красное', name: 'красное', c: '6 / 8', r: '5', mc: '5', mr: '6 / 8', mult: 2, test: (n) => colorOf(n) === 'red', cls: 'red' },
+  { key: 'black', label: 'Чёрное', name: 'чёрное', c: '8 / 10', r: '5', mc: '5', mr: '8 / 10', mult: 2, test: (n) => colorOf(n) === 'black', cls: 'black' },
+  { key: 'odd', label: 'Нечёт', name: 'нечёт', c: '10 / 12', r: '5', mc: '5', mr: '10 / 12', mult: 2, test: (n) => n % 2 === 1 },
+  { key: 'high', label: '19–36', name: '19–36', c: '12 / 14', r: '5', mc: '5', mr: '12 / 14', mult: 2, test: (n) => n >= 19 },
 ];
-const betDefs = new Map(); // key -> { mult, test, el }
-const bets = new Map();    // key -> сумма
-
+const betDefs = new Map();
+const bets = new Map();
 (function buildBoard() {
   const board = $('board');
-  const add = (key, label, cls, col, row, mult, test) => {
-    const el = document.createElement('div');
-    el.className = 'cell ' + cls;
-    el.textContent = label;
-    el.style.gridColumn = col;
-    el.style.gridRow = row;
-    el.dataset.key = key;
+  const add = (d) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'cell ' + (d.cls || '');
+    el.textContent = d.label;
+    el.style.setProperty('--c', d.c); el.style.setProperty('--r', d.r);
+    el.style.setProperty('--mc', d.mc); el.style.setProperty('--mr', d.mr);
+    el.dataset.key = d.key;
+    el.setAttribute('aria-label', `Ставка на ${d.name}`);
     board.append(el);
-    betDefs.set(key, { mult, test, el, label });
+    betDefs.set(d.key, { ...d, el });
   };
-  add('n0', '0', 'green', '1', '1 / 4', 36, (n) => n === 0);
+  add({ key: 'n0', label: '0', name: '0', c: '1', r: '1 / 4', mc: '1 / 4', mr: '1', mult: 36, test: (n) => n === 0 });
   for (let n = 1; n <= 36; n++) {
-    const col = Math.ceil(n / 3) + 1;
-    const row = 3 - ((n - 1) % 3);
-    add('n' + n, String(n), colorOf(n), String(col), String(row), 36, (x) => x === n);
+    add({ key: 'n' + n, label: String(n), name: String(n), cls: colorOf(n),
+      c: String(Math.ceil(n / 3) + 1), r: String(3 - ((n - 1) % 3)),
+      mc: String(((n - 1) % 3) + 1), mr: String(Math.ceil(n / 3) + 1),
+      mult: 36, test: (x) => x === n });
   }
-  OUTSIDE.forEach((o) => add(o.key, o.label, 'outside', o.col, String(o.row), o.mult, o.test));
+  OUTSIDE.forEach((o) => add({ ...o, cls: 'outside ' + (o.cls || '') }));
 
+  let pressTimer = null, longPressed = false;
+  const remove = (key) => { bets.delete(key); renderBets(); };
   board.addEventListener('click', (e) => {
     const cell = e.target.closest('.cell');
-    if (!cell || casinoBusy) return;
-    const chip = parseInt($('chip-value').value, 10);
-    const total = totalBets();
-    if (total + chip > balance) {
-      setMsg($('roulette-msg'), `Не хватает фишек: на балансе ${fmt(balance)}, уже поставлено ${fmt(total)}.`, 'lose');
+    if (!cell || busy) return;
+    if (longPressed) { longPressed = false; return; }
+    const chip = parseInt($('chip').value, 10);
+    if (totalBets() + chip > balance) {
+      $('roulette-out').textContent = `Не хватает фишек: у тебя ${fmt(balance)}, на поле уже ${fmt(totalBets())}.`;
       return;
     }
     bets.set(cell.dataset.key, (bets.get(cell.dataset.key) || 0) + chip);
@@ -425,77 +473,67 @@ const bets = new Map();    // key -> сумма
   });
   board.addEventListener('contextmenu', (e) => {
     const cell = e.target.closest('.cell');
-    if (!cell || casinoBusy) return;
+    if (!cell || busy) return;
     e.preventDefault();
-    bets.delete(cell.dataset.key);
-    renderBets();
+    remove(cell.dataset.key);
   });
+  board.addEventListener('pointerdown', (e) => {
+    const cell = e.target.closest('.cell');
+    if (!cell || e.pointerType === 'mouse') return;
+    pressTimer = setTimeout(() => { longPressed = true; remove(cell.dataset.key); }, 550);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => board.addEventListener(t, () => clearTimeout(pressTimer)));
 })();
-
 const totalBets = () => [...bets.values()].reduce((a, b) => a + b, 0);
 function renderBets() {
-  betDefs.forEach(({ el }, key) => {
-    el.querySelector('.chip')?.remove();
+  betDefs.forEach((d, key) => {
+    d.el.querySelector('.stake')?.remove();
     const v = bets.get(key);
     if (v) {
-      const chip = document.createElement('span');
-      chip.className = 'chip';
-      chip.textContent = v >= 1000 ? Math.round(v / 100) / 10 + 'k' : v;
-      el.append(chip);
+      const s = document.createElement('span');
+      s.className = 'stake';
+      s.textContent = v >= 1000 ? Math.floor(v / 100) / 10 + 'к' : v;
+      d.el.append(s);
     }
   });
-  $('roulette-total').textContent = fmt(totalBets());
+  const t = totalBets();
+  $('spin-btn').textContent = t ? `Поставить ${fmt(t)} и крутить` : 'Сначала поставь фишки';
+  $('spin-btn').disabled = !t || busy;
+  $('bets-clear').disabled = !t || busy;
 }
-$('roulette-clear').addEventListener('click', () => {
-  if (casinoBusy) return;
-  bets.clear();
-  renderBets();
-  setMsg($('roulette-msg'), 'Ставки убраны. Клик — поставить, правый клик — убрать с поля.');
-});
+$('bets-clear').addEventListener('click', () => { if (!busy) { bets.clear(); renderBets(); } });
 
 let wheelRot = 0;
-$('roulette-spin').addEventListener('click', async () => {
-  if (casinoBusy) return;
-  const msg = $('roulette-msg');
+$('spin-btn').addEventListener('click', async () => {
+  if (busy) return;
+  const out = $('roulette-out');
   const total = totalBets();
-  if (!total) { setMsg(msg, 'Сначала поставь фишки на поле.', 'lose'); return; }
-  if (total > balance) { setMsg(msg, `Ставки (${fmt(total)}) больше баланса (${fmt(balance)}). Убери часть.`, 'lose'); return; }
-  casinoBusy = true;
-  $('roulette-spin').disabled = true;
+  if (!total || !canStake(total, out)) return;
+  busy = true;
+  renderBets();
   setBalance(balance - total);
-  betDefs.forEach(({ el }) => el.classList.remove('hit'));
-  setMsg(msg, 'Ставки сделаны, ставок больше нет…');
+  betDefs.forEach((d) => d.el.classList.remove('hit'));
+  out.textContent = 'Ставок больше нет.';
 
-  const idx = randBelow(WHEEL.length);
-  const n = WHEEL[idx];
+  const idx = randBelow(WHEEL.length), n = WHEEL[idx];
   const jitter = (randBelow(1000) / 1000 - 0.5) * STEP * 0.7;
   const target = -idx * STEP + jitter;
-  const delta = (((target - wheelRot) % 360) + 360) % 360;
-  wheelRot += 360 * 6 + delta;
+  wheelRot += 360 * 5 + ((((target - wheelRot) % 360) + 360) % 360);
   $('wheel').style.transform = `rotate(${wheelRot}deg)`;
-  await sleep(4700);
+  if (!reduceMotion.matches) await sleep(4100);
 
-  let win = 0;
-  bets.forEach((amount, key) => { const d = betDefs.get(key); if (d.test(n)) win += amount * d.mult; });
-  setBalance(balance + win);
+  let paid = 0;
+  bets.forEach((amt, key) => { const d = betDefs.get(key); if (d.test(n)) paid += amt * d.mult; });
   betDefs.get('n' + n).el.classList.add('hit');
-  const colorName = { green: 'зелёное', red: 'красное', black: 'чёрное' }[colorOf(n)];
-  const head = `Выпало <b>${n}</b> (${colorName}). `;
-  if (win > total) setMsg(msg, `${head}Выигрыш ${fmt(win)} (+${fmt(win - total)}) 🎉`, 'win');
-  else if (win > 0) setMsg(msg, `${head}Вернулось ${fmt(win)} из ${fmt(total)}.`);
-  else setMsg(msg, `${head}Ставки проиграли (−${fmt(total)}).`, 'lose');
-
-  const chip = document.createElement('span');
-  chip.textContent = n;
-  chip.style.background = COLORS[colorOf(n)];
-  const recent = $('roulette-recent');
-  recent.prepend(chip);
-  while (recent.children.length > 16) recent.lastChild.remove();
-
-  $('roulette-spin').disabled = false;
-  casinoBusy = false;
+  const head = `<b>${n}</b> ${COLOR_WORD[colorOf(n)]}. `;
+  if (paid > total) out.innerHTML = `${head}Выплата ${fmt(paid)}, чистыми <span class="plus">${signed(paid - total)}</span>.`;
+  else if (paid > 0) out.innerHTML = `${head}Вернулось ${fmt(paid)} из ${fmt(total)}.`;
+  else out.innerHTML = `${head}Все ставки проиграли: <span class="minus">${signed(-total)}</span>.`;
+  const list = [...bets].map(([k, v]) => `${betDefs.get(k).name}: ${v}`).join(', ');
+  settle('roulette', total, paid, `${n} ${COLOR_WORD[colorOf(n)]}; ставки ${list}`);
+  busy = false;
+  renderBets();
 });
-renderBets();
 
 /* ================= Блэкджек ================= */
 let shoe = [];
@@ -508,72 +546,72 @@ function draw() {
   return shoe.pop();
 }
 function handValue(cards) {
-  let total = 0, aces = 0;
+  let t = 0, aces = 0;
   for (const c of cards) {
-    if (c.rank === 'A') { total += 11; aces++; }
-    else if (['J', 'Q', 'K'].includes(c.rank)) total += 10;
-    else total += parseInt(c.rank, 10);
+    if (c.rank === 'Т') { t += 11; aces++; }
+    else if (c.rank === 'В' || c.rank === 'Д' || c.rank === 'К') t += 10;
+    else t += parseInt(c.rank, 10);
   }
-  while (total > 21 && aces) { total -= 10; aces--; }
-  return total;
+  while (t > 21 && aces) { t -= 10; aces--; }
+  return t;
 }
-const isBJ = (cards) => cards.length === 2 && handValue(cards) === 21;
-
-const bj = { player: [], dealer: [], bet: 0, active: false, hideHole: false };
+const isBJ = (h) => h.length === 2 && handValue(h) === 21;
+const bj = { player: [], dealer: [], bet: 0, staked: 0, active: false, hide: false };
 function renderBJ() {
-  $('player-cards').replaceChildren(...bj.player.map((c) => cardEl(c)));
-  $('dealer-cards').replaceChildren(...bj.dealer.map((c, i) => cardEl(c, bj.hideHole && i === 1)));
+  $('player-hand').replaceChildren(...bj.player.map((c) => cardEl(c)));
+  $('dealer-hand').replaceChildren(...bj.dealer.map((c, i) => cardEl(c, bj.hide && i === 1)));
   $('player-score').textContent = bj.player.length ? handValue(bj.player) : '';
-  $('dealer-score').textContent = !bj.dealer.length ? '' : bj.hideHole ? handValue([bj.dealer[0]]) + ' + ?' : handValue(bj.dealer);
+  $('dealer-score').textContent = !bj.dealer.length ? '' : bj.hide ? handValue([bj.dealer[0]]) + ' и одна закрыта' : handValue(bj.dealer);
 }
-function setBJButtons(playing) {
+function bjButtons(playing) {
   $('bj-deal').disabled = playing;
+  $('bj-bet').disabled = playing;
   $('bj-hit').disabled = !playing;
   $('bj-stand').disabled = !playing;
   $('bj-double').disabled = !playing || bj.player.length !== 2 || balance < bj.bet;
 }
-$('bj-deal').addEventListener('click', () => {
-  if (casinoBusy) return;
-  const msg = $('bj-msg');
-  const bet = readBet('bj-bet', msg);
-  if (bet === null) return;
+$('bj-bet').addEventListener('input', () => { $('bj-deal').textContent = `Раздать за ${parseInt($('bj-bet').value, 10) || 0}`; });
+$('bj-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  if (busy) return;
+  const out = $('bj-out');
+  const bet = parseInt($('bj-bet').value, 10);
+  if (!canStake(bet, out)) return;
   setBalance(balance - bet);
-  Object.assign(bj, { bet, player: [draw()], dealer: [draw()], active: true, hideHole: true });
-  bj.player.push(draw());
-  bj.dealer.push(draw());
-  casinoBusy = true;
+  Object.assign(bj, { bet, staked: bet, player: [draw()], dealer: [draw()], active: true, hide: true });
+  bj.player.push(draw()); bj.dealer.push(draw());
+  busy = true;
   renderBJ();
-  setMsg(msg, 'Ещё или хватит?');
+  out.textContent = 'Ещё карту или хватит?';
   if (isBJ(bj.player) || isBJ(bj.dealer)) { finishBJ(); return; }
-  setBJButtons(true);
+  bjButtons(true);
 });
 $('bj-hit').addEventListener('click', () => {
   if (!bj.active) return;
   bj.player.push(draw());
   renderBJ();
-  setBJButtons(true);
+  bjButtons(true);
   const v = handValue(bj.player);
-  if (v > 21) finishBJ();
-  else if (v === 21) dealerPlay();
+  if (v > 21) finishBJ(); else if (v === 21) dealerPlay();
 });
 $('bj-stand').addEventListener('click', () => { if (bj.active) dealerPlay(); });
 $('bj-double').addEventListener('click', () => {
   if (!bj.active || bj.player.length !== 2 || balance < bj.bet) return;
   setBalance(balance - bj.bet);
+  bj.staked += bj.bet;
   bj.bet *= 2;
   bj.player.push(draw());
   renderBJ();
-  if (handValue(bj.player) > 21) finishBJ();
-  else dealerPlay();
+  if (handValue(bj.player) > 21) finishBJ(); else dealerPlay();
 });
 async function dealerPlay() {
-  setBJButtons(false);
-  $('bj-deal').disabled = true;
   bj.active = false;
-  bj.hideHole = false;
+  bjButtons(false);
+  $('bj-deal').disabled = true;
+  bj.hide = false;
   renderBJ();
   while (handValue(bj.dealer) < 17) {
-    await sleep(550);
+    if (!reduceMotion.matches) await sleep(450);
     bj.dealer.push(draw());
     renderBJ();
   }
@@ -581,22 +619,52 @@ async function dealerPlay() {
 }
 function finishBJ() {
   bj.active = false;
-  bj.hideHole = false;
+  bj.hide = false;
   renderBJ();
   const pv = handValue(bj.player), dv = handValue(bj.dealer);
-  const pBJ = isBJ(bj.player), dBJ = isBJ(bj.dealer);
-  const msg = $('bj-msg');
-  let pay = 0, text, cls;
-  if (pv > 21) { text = `Перебор (${pv}). −${fmt(bj.bet)}`; cls = 'lose'; }
-  else if (pBJ && dBJ) { pay = bj.bet; text = 'У обоих блэкджек — ничья.'; }
-  else if (pBJ) { pay = Math.floor(bj.bet * 2.5); text = `Блэкджек! +${fmt(pay - bj.bet)} 🎉`; cls = 'win'; }
-  else if (dBJ) { text = `У дилера блэкджек. −${fmt(bj.bet)}`; cls = 'lose'; }
-  else if (dv > 21) { pay = bj.bet * 2; text = `У дилера перебор (${dv}). +${fmt(bj.bet)} 🎉`; cls = 'win'; }
-  else if (pv > dv) { pay = bj.bet * 2; text = `${pv} против ${dv} — победа! +${fmt(bj.bet)} 🎉`; cls = 'win'; }
-  else if (pv === dv) { pay = bj.bet; text = `${pv} на ${dv} — ничья, ставка возвращена.`; }
-  else { text = `${pv} против ${dv} — дилер выиграл. −${fmt(bj.bet)}`; cls = 'lose'; }
-  setBalance(balance + pay);
-  setMsg(msg, text, cls);
-  setBJButtons(false);
-  casinoBusy = false;
+  const pB = isBJ(bj.player), dB = isBJ(bj.dealer);
+  let paid = 0, text;
+  if (pv > 21) text = `Перебор, ${pv}.`;
+  else if (pB && dB) { paid = bj.bet; text = 'Блэкджек у обоих, ставка вернулась.'; }
+  else if (pB) { paid = Math.floor(bj.bet * 2.5); text = 'Блэкджек, выплата 3 к 2.'; }
+  else if (dB) text = 'У дилера блэкджек.';
+  else if (dv > 21) { paid = bj.bet * 2; text = `У дилера перебор, ${dv}.`; }
+  else if (pv > dv) { paid = bj.bet * 2; text = `${pv} против ${dv}, твоя рука старше.`; }
+  else if (pv === dv) { paid = bj.bet; text = `${pv} на ${dv}, ничья, ставка вернулась.`; }
+  else text = `${pv} против ${dv}, у дилера старше.`;
+  const net = paid - bj.staked;
+  $('bj-out').innerHTML = `${text} <b class="${net > 0 ? 'plus' : net < 0 ? 'minus' : ''}">${signed(net)}</b>`;
+  settle('blackjack', bj.staked, paid, `${pv} против ${dv}${pB ? ', блэкджек' : ''}; ставка ${fmt(bj.staked)}`);
+  bjButtons(false);
+  busy = false;
 }
+
+/* ================= Переключатель игр, итоги, сброс ================= */
+document.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => {
+  if (busy) return;
+  document.querySelectorAll('.seg-btn').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  Object.keys(GAMES).forEach((g) => { $('game-' + g).hidden = g !== b.dataset.game; });
+}));
+function renderStats() {
+  $('casino-sum').innerHTML = Object.entries(GAMES).map(([g, name]) => {
+    const s = stats[g];
+    const real = s.staked ? pct(s.paid / s.staked) : '—';
+    const rule = RULES_RTP[g] === null ? 'от игры' : pct(RULES_RTP[g]);
+    return `<tr><td>${name}</td><td>${fmt(s.n)}</td><td>${fmt(s.staked)}</td><td>${fmt(s.paid)}</td><td>${real}</td><td>${rule}</td></tr>`;
+  }).join('');
+}
+$('bank-reset').addEventListener('click', () => {
+  if (busy) return;
+  setBalance(START);
+  stats = emptyStats();
+  store.set('rnd_casino', stats);
+  balHist = [START];
+  store.set('rnd_balhist', balHist);
+  drawSpark();
+  renderStats();
+  log('casino', 'касса', 'начато заново', 0, START);
+});
+setBalance(balance);
+drawSpark();
+renderStats();
+renderBets();

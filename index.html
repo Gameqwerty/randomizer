@@ -3,216 +3,243 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Рандомайзер — кубики, числа, монетка, карты, казино</title>
-  <meta name="description" content="Онлайн-рандомайзер: бросок кубиков, случайное число, монетка, колода карт и симулятор казино.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+  <title>Рандомайзер: кубики, число, монетка, карты и казино с журналом</title>
+  <meta name="description" content="Бросить кубики 2d6 или d20, выбрать случайное число, подбросить монетку, вытянуть карту и сыграть в рулетку, слоты и блэкджек на фишках. Все результаты пишутся в журнал со временем.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Рандомайзер с журналом бросков">
+  <meta property="og:description" content="Кубики, число, монетка, карты и казино на фишках. Каждый результат записывается в журнал.">
+  <meta property="og:url" content="https://gameqwerty.github.io/randomizer/">
+  <meta property="og:image" content="https://gameqwerty.github.io/randomizer/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#F3F3F1">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=PT+Mono&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <h1>🎲 Рандомайзер</h1>
-    <nav class="tabs" role="tablist">
-      <button class="tab" data-tab="dice" role="tab">🎲 Кубики</button>
-      <button class="tab" data-tab="number" role="tab">🔢 Число</button>
-      <button class="tab" data-tab="coin" role="tab">🪙 Монетка</button>
-      <button class="tab" data-tab="cards" role="tab">🃏 Карты</button>
-      <button class="tab" data-tab="casino" role="tab">🎰 Казино</button>
-    </nav>
-  </header>
+<div class="layout">
+  <main class="tools">
+    <header class="head">
+      <h1>Рандомайзер</h1>
+      <p class="lead">Кубики, случайное число, монетка, колода карт и&nbsp;казино на&nbsp;ненастоящих фишках. Каждый результат записывается в&nbsp;журнал со&nbsp;временем, его можно скопировать и&nbsp;показать, кто что выбросил.</p>
+      <nav class="jump" aria-label="Инструменты">
+        <a href="#dice">Кубики</a>
+        <a href="#number">Число</a>
+        <a href="#coin">Монетка</a>
+        <a href="#cards">Карта</a>
+        <a href="#casino">Казино</a>
+        <a href="#journal">Журнал</a>
+      </nav>
+    </header>
 
-  <main>
-    <!-- ===== Кубики ===== -->
-    <section class="panel" id="panel-dice" hidden>
-      <h2>Бросок кубиков</h2>
-      <div class="controls">
-        <label>Количество
-          <input type="number" id="dice-count" min="1" max="20" value="2">
+    <!-- Кубики -->
+    <section class="tool" id="dice">
+      <h2>Кубики</h2>
+      <form class="row" id="dice-form">
+        <label class="field">Сколько
+          <input type="number" id="dice-count" min="1" max="20" value="2" inputmode="numeric">
         </label>
-        <label>Граней
+        <label class="field">Граней
           <select id="dice-sides">
-            <option value="4">d4</option>
-            <option value="6" selected>d6</option>
-            <option value="8">d8</option>
-            <option value="10">d10</option>
-            <option value="12">d12</option>
-            <option value="20">d20</option>
-            <option value="100">d100</option>
+            <option value="4">4</option>
+            <option value="6" selected>6</option>
+            <option value="8">8</option>
+            <option value="10">10</option>
+            <option value="12">12</option>
+            <option value="20">20</option>
+            <option value="100">100</option>
           </select>
         </label>
-        <label>Модификатор
-          <input type="number" id="dice-mod" value="0">
+        <label class="field">Прибавить
+          <input type="number" id="dice-mod" value="0" inputmode="numeric">
         </label>
-        <button class="btn primary" id="dice-roll">Бросить</button>
+        <button class="btn" type="submit" id="dice-btn">Бросить 2d6</button>
+      </form>
+      <div class="out" id="dice-out" aria-live="polite" hidden>
+        <div class="dice" id="dice-faces"></div>
+        <p class="sum" id="dice-sum"></p>
       </div>
-      <div class="dice-area" id="dice-area"></div>
-      <div class="result-line" id="dice-total"></div>
-      <h3>История</h3>
-      <ul class="history" id="dice-history"></ul>
     </section>
 
-    <!-- ===== Число ===== -->
-    <section class="panel" id="panel-number" hidden>
-      <h2>Случайное число</h2>
-      <div class="controls">
-        <label>От
+    <!-- Число -->
+    <section class="tool" id="number">
+      <h2>Число</h2>
+      <form class="row" id="num-form">
+        <label class="field">От
           <input type="number" id="num-min" value="1">
         </label>
-        <label>До
+        <label class="field">До
           <input type="number" id="num-max" value="100">
         </label>
-        <label>Сколько чисел
+        <label class="field">Сколько
           <input type="number" id="num-count" min="1" max="1000" value="1">
         </label>
-        <label class="check">
-          <input type="checkbox" id="num-unique"> Без повторов
-        </label>
-        <label class="check">
-          <input type="checkbox" id="num-sort"> Сортировать
-        </label>
-        <button class="btn primary" id="num-go">Сгенерировать</button>
+        <button class="btn" type="submit" id="num-btn">Выбрать число от 1 до 100</button>
+      </form>
+      <div class="row checks">
+        <label class="check"><input type="checkbox" id="num-unique"> без повторов</label>
+        <label class="check"><input type="checkbox" id="num-sort"> по возрастанию</label>
       </div>
-      <div class="big-number" id="num-result">?</div>
-      <div class="error" id="num-error"></div>
-      <h3>История</h3>
-      <ul class="history" id="num-history"></ul>
+      <p class="error" id="num-error" role="alert"></p>
+      <p class="out num" id="num-out" aria-live="polite"></p>
     </section>
 
-    <!-- ===== Монетка ===== -->
-    <section class="panel" id="panel-coin" hidden>
-      <h2>Подбросить монетку</h2>
-      <div class="coin-stage">
-        <div class="coin" id="coin">
-          <div class="coin-face heads">Орёл</div>
-          <div class="coin-face tails">Решка</div>
+    <!-- Монетка -->
+    <section class="tool" id="coin">
+      <h2>Монетка</h2>
+      <div class="row">
+        <button class="btn" type="button" id="coin-btn">Подбросить</button>
+        <div class="coin-res" id="coin-res" aria-live="polite" hidden>
+          <span class="coin-word" id="coin-word"></span>
         </div>
       </div>
-      <div class="result-line" id="coin-result">Нажми, чтобы подбросить</div>
-      <div class="controls center">
-        <button class="btn primary" id="coin-flip">Подбросить</button>
-        <button class="btn" id="coin-reset">Сбросить статистику</button>
-      </div>
-      <div class="stats" id="coin-stats"></div>
+      <p class="meta" id="coin-stats"></p>
     </section>
 
-    <!-- ===== Карты ===== -->
-    <section class="panel" id="panel-cards" hidden>
-      <h2>Вытянуть карту</h2>
-      <div class="controls">
-        <label>Колода
+    <!-- Карта -->
+    <section class="tool" id="cards">
+      <h2>Карта</h2>
+      <form class="row" id="card-form">
+        <label class="field">Колода
           <select id="deck-type">
             <option value="52">52 карты</option>
-            <option value="54">54 карты (с джокерами)</option>
-            <option value="36">36 карт (от шестёрки)</option>
+            <option value="54">54, с джокерами</option>
+            <option value="36">36, от шестёрки</option>
           </select>
         </label>
-        <label>Сколько тянуть
+        <label class="field">Сколько
           <input type="number" id="draw-count" min="1" max="54" value="1">
         </label>
-        <button class="btn primary" id="draw-btn">Вытянуть</button>
-        <button class="btn" id="deck-reset">Перемешать колоду</button>
-      </div>
-      <div class="result-line" id="deck-info"></div>
-      <div class="card-row" id="drawn-cards"></div>
-      <h3>Ранее вытянутые</h3>
-      <div class="card-row small" id="drawn-history"></div>
+        <button class="btn" type="submit" id="draw-btn">Вытянуть 1 карту</button>
+        <button class="btn quiet" type="button" id="deck-reset">Собрать и перемешать</button>
+      </form>
+      <p class="meta" id="deck-info"></p>
+      <div class="hand" id="drawn" aria-live="polite"></div>
     </section>
 
-    <!-- ===== Казино ===== -->
-    <section class="panel" id="panel-casino" hidden>
+    <!-- Казино -->
+    <section class="tool casino" id="casino">
       <div class="casino-head">
-        <h2>Симулятор казино</h2>
-        <div class="balance">Баланс: <b id="balance">0</b> 🪙</div>
+        <h2>Казино</h2>
+        <p class="bank">Фишки: <b id="balance">1000</b> <svg class="spark" id="spark" width="120" height="24" aria-hidden="true"></svg></p>
       </div>
-      <p class="note">Только виртуальные фишки — никаких настоящих денег. Баланс хранится в браузере.</p>
-      <div class="subtabs">
-        <button class="subtab active" data-game="slots">🎰 Слоты</button>
-        <button class="subtab" data-game="roulette">🎡 Рулетка</button>
-        <button class="subtab" data-game="blackjack">🂡 Блэкджек</button>
-        <button class="btn small" id="bank-reset">Сбросить баланс до 1000</button>
-      </div>
+      <p class="meta">Фишки ненастоящие, их нельзя купить или вывести. Остаток хранится в&nbsp;этом браузере. <button class="link" type="button" id="bank-reset">Начать заново с&nbsp;1000</button></p>
 
-      <!-- Слоты -->
-      <div class="game" id="game-slots">
-        <div class="reels">
-          <div class="reel" id="reel-0">🍒</div>
-          <div class="reel" id="reel-1">🍋</div>
-          <div class="reel" id="reel-2">🔔</div>
-        </div>
-        <div class="controls center">
-          <label>Ставка
-            <input type="number" id="slots-bet" min="1" value="10">
-          </label>
-          <button class="btn primary" id="slots-spin">Крутить</button>
-        </div>
-        <div class="result-line" id="slots-msg"></div>
-        <table class="paytable">
-          <tr><th>Комбинация</th><th>Выплата</th></tr>
-          <tr><td>💎💎💎</td><td>×500</td></tr>
-          <tr><td>⭐⭐⭐</td><td>×80</td></tr>
-          <tr><td>🔔🔔🔔</td><td>×40</td></tr>
-          <tr><td>🍇🍇🍇</td><td>×20</td></tr>
-          <tr><td>🍊🍊🍊</td><td>×10</td></tr>
-          <tr><td>🍋🍋🍋</td><td>×8</td></tr>
-          <tr><td>🍒🍒🍒</td><td>×5</td></tr>
-          <tr><td>Любые две одинаковые</td><td>×1.2</td></tr>
-        </table>
+      <div class="seg" role="tablist" aria-label="Игра">
+        <button type="button" role="tab" class="seg-btn" data-game="roulette" aria-selected="true">Рулетка</button>
+        <button type="button" role="tab" class="seg-btn" data-game="slots" aria-selected="false">Слоты</button>
+        <button type="button" role="tab" class="seg-btn" data-game="blackjack" aria-selected="false">Блэкджек</button>
       </div>
 
       <!-- Рулетка -->
-      <div class="game" id="game-roulette" hidden>
-        <div class="roulette-wrap">
-          <div class="wheel-box">
-            <div class="pointer">▼</div>
-            <canvas id="wheel" width="360" height="360"></canvas>
+      <div class="game" id="game-roulette" role="tabpanel">
+        <div class="roulette-top">
+          <div class="wheel">
+            <canvas id="wheel" width="440" height="440" aria-label="Колесо рулетки"></canvas>
+            <span class="wheel-mark" aria-hidden="true"></span>
           </div>
-          <div class="roulette-side">
-            <div class="controls">
-              <label>Фишка
-                <select id="chip-value">
-                  <option>1</option><option>5</option><option selected>10</option>
-                  <option>25</option><option>100</option><option>500</option>
-                </select>
-              </label>
-              <button class="btn primary" id="roulette-spin">Крутить</button>
-              <button class="btn" id="roulette-clear">Убрать ставки</button>
+          <div class="roulette-ctl">
+            <label class="field">Фишка
+              <select id="chip">
+                <option>1</option><option>5</option><option selected>10</option>
+                <option>25</option><option>100</option>
+              </select>
+            </label>
+            <p class="meta">Нажми на&nbsp;поле, чтобы поставить фишку. Правая кнопка или долгое нажатие убирает ставку с&nbsp;поля.</p>
+            <div class="row">
+              <button class="btn" type="button" id="spin-btn">Поставить 0 и крутить</button>
+              <button class="btn quiet" type="button" id="bets-clear">Снять ставки</button>
             </div>
-            <div class="result-line" id="roulette-msg">Кликай по полю, чтобы поставить фишки</div>
-            <div class="bet-total">Ставки: <b id="roulette-total">0</b></div>
+            <p class="result" id="roulette-out" aria-live="polite"></p>
           </div>
         </div>
         <div class="board" id="board"></div>
-        <div class="recent" id="roulette-recent"></div>
+      </div>
+
+      <!-- Слоты -->
+      <div class="game" id="game-slots" role="tabpanel" hidden>
+        <div class="slots-top">
+          <div class="reels" id="reels">
+            <span class="reel">♣</span><span class="reel">♦</span><span class="reel">7</span>
+          </div>
+          <table class="paytable">
+            <caption>Выплаты за ставку 1</caption>
+            <tbody id="paytable"></tbody>
+          </table>
+        </div>
+        <form class="row" id="slots-form">
+          <label class="field">Ставка
+            <input type="number" id="slots-bet" min="1" value="10">
+          </label>
+          <button class="btn" type="submit" id="slots-btn">Крутить за 10</button>
+        </form>
+        <p class="result" id="slots-out" aria-live="polite"></p>
       </div>
 
       <!-- Блэкджек -->
-      <div class="game" id="game-blackjack" hidden>
-        <div class="bj-table">
-          <div class="bj-hand">
-            <div class="bj-label">Дилер <span id="dealer-score"></span></div>
-            <div class="card-row" id="dealer-cards"></div>
-          </div>
-          <div class="bj-hand">
-            <div class="bj-label">Ты <span id="player-score"></span></div>
-            <div class="card-row" id="player-cards"></div>
-          </div>
+      <div class="game" id="game-blackjack" role="tabpanel" hidden>
+        <div class="felt">
+          <p class="who">Дилер <span id="dealer-score"></span></p>
+          <div class="hand" id="dealer-hand"></div>
+          <p class="who">Ты <span id="player-score"></span></p>
+          <div class="hand" id="player-hand"></div>
         </div>
-        <div class="result-line" id="bj-msg">Сделай ставку и нажми «Раздать»</div>
-        <div class="controls center">
-          <label>Ставка
+        <form class="row" id="bj-form">
+          <label class="field">Ставка
             <input type="number" id="bj-bet" min="1" value="50">
           </label>
-          <button class="btn primary" id="bj-deal">Раздать</button>
-          <button class="btn" id="bj-hit" disabled>Ещё</button>
-          <button class="btn" id="bj-stand" disabled>Хватит</button>
-          <button class="btn" id="bj-double" disabled>Удвоить</button>
-        </div>
-        <p class="note center">Блэкджек платит 3:2, дилер останавливается на 17, колода из 6 колод.</p>
+          <button class="btn" type="submit" id="bj-deal">Раздать за 50</button>
+          <button class="btn quiet" type="button" id="bj-hit" disabled>Ещё карту</button>
+          <button class="btn quiet" type="button" id="bj-stand" disabled>Хватит</button>
+          <button class="btn quiet" type="button" id="bj-double" disabled>Удвоить</button>
+        </form>
+        <p class="result" id="bj-out" aria-live="polite"></p>
+        <p class="meta">Шесть колод. Блэкджек платит 3&nbsp;к&nbsp;2, дилер останавливается на&nbsp;17, сплита нет.</p>
       </div>
+
+      <table class="ledger-sum">
+        <caption>Сколько вернула каждая игра</caption>
+        <thead>
+          <tr><th scope="col">Игра</th><th scope="col">Раундов</th><th scope="col">Поставлено</th><th scope="col">Выплачено</th><th scope="col">Вернулось</th><th scope="col">По&nbsp;правилам</th></tr>
+        </thead>
+        <tbody id="casino-sum"></tbody>
+      </table>
+      <p class="meta">«По&nbsp;правилам» — сколько игра возвращает из&nbsp;каждых 100 поставленных фишек на&nbsp;длинной дистанции. Разница с&nbsp;100 остаётся казино. У&nbsp;блэкджека она зависит от&nbsp;твоих решений.</p>
     </section>
+
+    <footer class="foot">
+      <p>Случайные числа берутся из&nbsp;<code>crypto.getRandomValues</code> без перекоса по&nbsp;модулю. <a href="https://github.com/Gameqwerty/randomizer">Код на&nbsp;GitHub</a></p>
+    </footer>
   </main>
 
-  <footer>Случайность — <code>crypto.getRandomValues</code>, без перекоса по модулю.</footer>
-
-  <script src="app.js"></script>
+  <aside class="journal" id="journal" aria-labelledby="journal-title">
+    <div class="journal-head">
+      <h2 id="journal-title">Журнал</h2>
+      <select id="journal-filter" aria-label="Какие записи показать">
+          <option value="">все записи</option>
+          <option value="dice">кубики</option>
+          <option value="number">число</option>
+          <option value="coin">монетку</option>
+          <option value="cards">карты</option>
+          <option value="casino">казино</option>
+      </select>
+      <button class="btn quiet" type="button" id="journal-copy">Скопировать</button>
+      <button class="btn quiet" type="button" id="journal-clear">Очистить</button>
+    </div>
+    <p class="meta" id="journal-note" aria-live="polite"></p>
+    <table class="ledger">
+      <thead>
+        <tr><th scope="col">Время</th><th scope="col">Что</th><th scope="col">Результат</th><th scope="col" class="num">Фишки</th><th scope="col" class="num">Остаток</th></tr>
+      </thead>
+      <tbody id="journal-body"></tbody>
+    </table>
+    <p class="empty" id="journal-empty">Пока пусто. Брось кубики или вытяни карту, и здесь появится первая строка.</p>
+  </aside>
+</div>
+<script src="app.js"></script>
 </body>
 </html>
