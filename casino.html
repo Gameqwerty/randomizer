@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Рулетка, слоты и блэкджек на ненастоящих фишках — Рандомайзер</title>
+  <meta name="description" content="Европейская рулетка, слоты и блэкджек на 1000 ненастоящих фишек. Видно, сколько вернула каждая игра и сколько должна по правилам.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Рулетка, слоты и блэкджек на ненастоящих фишках — Рандомайзер">
+  <meta property="og:description" content="Европейская рулетка, слоты и блэкджек на 1000 ненастоящих фишек. Видно, сколько вернула каждая игра и сколько должна по правилам.">
+  <meta property="og:url" content="https://gameqwerty.github.io/randomizer/casino.html">
+  <meta property="og:image" content="https://gameqwerty.github.io/randomizer/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#F3F3F1">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=PT+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="casino">
+<div class="layout">
+  <nav class="side" aria-label="Разделы">
+    <a class="brand" href="./">Рандомайзер</a>
+    <ul>
+      <li><a href="./">Число</a></li>
+      <li><a href="dice.html">Кубики</a></li>
+      <li><a href="coin.html">Монетка</a></li>
+      <li><a href="cards.html">Карта</a></li>
+      <li><a href="casino.html" aria-current="page">Казино</a></li>
+    </ul>
+    <p class="side-note">Результаты всех разделов пишутся в&nbsp;общий журнал внизу страницы.</p>
+  </nav>
+
+  <div class="page">
+    <main>
+    <section class="tool casino" id="casino">
+      <div class="casino-head">
+        <h1>Казино на фишках</h1>
+        <p class="bank">Фишки: <b id="balance">1000</b> <svg class="spark" id="spark" width="120" height="24" aria-hidden="true"></svg></p>
+      </div>
+      <p class="meta">Фишки ненастоящие, их нельзя купить или вывести. Остаток хранится в&nbsp;этом браузере. <button class="link" type="button" id="bank-reset">Начать заново с&nbsp;1000</button></p>
+
+      <div class="seg" role="tablist" aria-label="Игра">
+        <button type="button" role="tab" class="seg-btn" data-game="roulette" aria-selected="true">Рулетка</button>
+        <button type="button" role="tab" class="seg-btn" data-game="slots" aria-selected="false">Слоты</button>
+        <button type="button" role="tab" class="seg-btn" data-game="blackjack" aria-selected="false">Блэкджек</button>
+      </div>
+
+      <!-- Рулетка -->
+      <div class="game" id="game-roulette" role="tabpanel">
+        <div class="roulette-top">
+          <div class="wheel">
+            <canvas id="wheel" width="440" height="440" aria-label="Колесо рулетки"></canvas>
+            <span class="wheel-mark" aria-hidden="true"></span>
+          </div>
+          <div class="roulette-ctl">
+            <label class="field">Фишка
+              <select id="chip">
+                <option>1</option><option>5</option><option selected>10</option>
+                <option>25</option><option>100</option>
+              </select>
+            </label>
+            <p class="meta">Нажми на&nbsp;поле, чтобы поставить фишку. Правая кнопка или долгое нажатие убирает ставку с&nbsp;поля.</p>
+            <div class="row">
+              <button class="btn" type="button" id="spin-btn">Поставить 0 и крутить</button>
+              <button class="btn quiet" type="button" id="bets-clear">Снять ставки</button>
+            </div>
+            <p class="result" id="roulette-out" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="board" id="board"></div>
+      </div>
+
+      <!-- Слоты -->
+      <div class="game" id="game-slots" role="tabpanel" hidden>
+        <div class="slots-top">
+          <div class="reels" id="reels">
+            <span class="reel">♣</span><span class="reel">♦</span><span class="reel">7</span>
+          </div>
+          <table class="paytable">
+            <caption>Выплаты за ставку 1</caption>
+            <tbody id="paytable"></tbody>
+          </table>
+        </div>
+        <form class="row" id="slots-form">
+          <label class="field">Ставка
+            <input type="number" id="slots-bet" min="1" value="10">
+          </label>
+          <button class="btn" type="submit" id="slots-btn">Крутить за 10</button>
+        </form>
+        <p class="result" id="slots-out" aria-live="polite"></p>
+      </div>
+
+      <!-- Блэкджек -->
+      <div class="game" id="game-blackjack" role="tabpanel" hidden>
+        <div class="felt">
+          <p class="who">Дилер <span id="dealer-score"></span></p>
+          <div class="hand" id="dealer-hand"></div>
+          <p class="who">Ты <span id="player-score"></span></p>
+          <div class="hand" id="player-hand"></div>
+        </div>
+        <form class="row" id="bj-form">
+          <label class="field">Ставка
+            <input type="number" id="bj-bet" min="1" value="50">
+          </label>
+          <button class="btn" type="submit" id="bj-deal">Раздать за 50</button>
+          <button class="btn quiet" type="button" id="bj-hit" disabled>Ещё карту</button>
+          <button class="btn quiet" type="button" id="bj-stand" disabled>Хватит</button>
+          <button class="btn quiet" type="button" id="bj-double" disabled>Удвоить</button>
+        </form>
+        <p class="result" id="bj-out" aria-live="polite"></p>
+        <p class="meta">Шесть колод. Блэкджек платит 3&nbsp;к&nbsp;2, дилер останавливается на&nbsp;17, сплита нет.</p>
+      </div>
+
+      <table class="ledger-sum">
+        <caption>Сколько вернула каждая игра</caption>
+        <thead>
+          <tr><th scope="col">Игра</th><th scope="col">Раундов</th><th scope="col">Поставлено</th><th scope="col">Выплачено</th><th scope="col">Вернулось</th><th scope="col">По&nbsp;правилам</th></tr>
+        </thead>
+        <tbody id="casino-sum"></tbody>
+      </table>
+      <p class="meta">«По&nbsp;правилам» — сколько игра возвращает из&nbsp;каждых 100 поставленных фишек на&nbsp;длинной дистанции. Разница с&nbsp;100 остаётся казино. У&nbsp;блэкджека она зависит от&nbsp;твоих решений.</p>
+    </section>
+    </main>
+
+    <section class="journal" id="journal" aria-labelledby="journal-title">
+    <div class="journal-head">
+      <h2 id="journal-title">Журнал</h2>
+      <select id="journal-filter" aria-label="Какие записи показать">
+          <option value="">все записи</option>
+          <option value="dice">кубики</option>
+          <option value="number">число</option>
+          <option value="coin">монетка</option>
+          <option value="cards">карты</option>
+          <option value="casino">казино</option>
+      </select>
+      <button class="btn quiet" type="button" id="journal-copy">Скопировать</button>
+      <button class="btn quiet" type="button" id="journal-clear">Очистить</button>
+    </div>
+    <p class="meta" id="journal-note" aria-live="polite"></p>
+    <table class="ledger">
+      <thead>
+        <tr><th scope="col">Время</th><th scope="col">Что</th><th scope="col">Результат</th><th scope="col" class="num">Фишки</th><th scope="col" class="num">Остаток</th></tr>
+      </thead>
+      <tbody id="journal-body"></tbody>
+    </table>
+    <p class="empty" id="journal-empty">Пока пусто. Брось кубики или вытяни карту, и здесь появится первая строка.</p>
+    <button class="link more" type="button" id="journal-more" hidden></button>
+    </section>
+
+    <footer class="foot">
+      <p>Случайные числа берутся из&nbsp;<code>crypto.getRandomValues</code> без перекоса по&nbsp;модулю. <a href="https://github.com/Gameqwerty/randomizer">Код на&nbsp;GitHub</a></p>
+    </footer>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -15,6 +15,8 @@
     @media (min-width: 1024px) { main { padding: 64px 40px; } }
     h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 8px; }
     p { margin: 0 0 16px; }
+    ul { margin: 0; padding-left: 20px; }
+    li { margin: 4px 0; }
     a { color: #1A1A1A; text-underline-offset: 3px; }
     a:hover { color: #B3122E; }
     :focus-visible { outline: 2px solid #1A1A1A; outline-offset: 2px; }
@@ -23,8 +25,14 @@
 <body>
   <main>
     <h1>Такой страницы нет</h1>
-    <p>По этому адресу ничего не лежит. Все инструменты собраны на одной странице.</p>
-    <p><a href="/randomizer/">Открыть рандомайзер</a></p>
+    <p>По этому адресу ничего не лежит. Разделы рандомайзера:</p>
+    <ul>
+      <li><a href="/randomizer/">Случайное число</a></li>
+      <li><a href="/randomizer/dice.html">Кубики</a></li>
+      <li><a href="/randomizer/coin.html">Монетка</a></li>
+      <li><a href="/randomizer/cards.html">Карта из колоды</a></li>
+      <li><a href="/randomizer/casino.html">Казино на фишках</a></li>
+    </ul>
   </main>
 </body>
 </html>

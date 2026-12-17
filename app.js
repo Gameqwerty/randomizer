@@ -45,6 +45,9 @@ const store = {
 };
 
 /* ================= Журнал ================= */
+const PAGE = document.body.dataset.page;
+const JOURNAL_SHORT = 10;
+let journalAll = false;
 const KIND_NAMES = { dice: 'кубики', number: 'число', coin: 'монетка', cards: 'карта', casino: 'казино' };
 let journal = store.get('rnd_journal', []);
 if (!Array.isArray(journal)) journal = [];
@@ -68,13 +71,21 @@ function rowHtml(e, fresh) {
 function renderJournal(freshTs) {
   const f = $('journal-filter').value;
   const rows = journal.filter((e) => !f || e.kind === f);
-  $('journal-body').innerHTML = rows.map((e) => rowHtml(e, e.ts === freshTs)).join('');
+  const shown = journalAll ? rows : rows.slice(0, JOURNAL_SHORT);
+  $('journal-body').innerHTML = shown.map((e) => rowHtml(e, e.ts === freshTs)).join('');
+  const ledger = document.querySelector('.ledger');
+  ledger.hidden = rows.length === 0;
+  ledger.classList.toggle('no-chips', !shown.some((e) => e.delta !== undefined));
   $('journal-empty').hidden = rows.length > 0;
-  document.querySelector('.ledger').hidden = rows.length === 0;
-  $('journal-empty').textContent = journal.length
-    ? 'В этом разделе записей нет.'
-    : 'Пока пусто. Брось кубики или вытяни карту, и здесь появится первая строка.';
+  $('journal-empty').textContent = !journal.length
+    ? 'Пока пусто. Первый результат появится здесь строкой со временем.'
+    : `Записей «${KIND_NAMES[f]}» пока нет. Остальные видны, если выбрать «все записи».`;
+  const more = $('journal-more');
+  more.hidden = rows.length <= JOURNAL_SHORT;
+  more.textContent = journalAll ? 'Показать только последние 10' : `Показать все ${rows.length}`;
 }
+$('journal-more').addEventListener('click', () => { journalAll = !journalAll; renderJournal(); });
+if (PAGE && $('journal-filter').querySelector(`option[value="${PAGE}"]`)) $('journal-filter').value = PAGE;
 function log(kind, what, res, delta, bal) {
   const e = { ts: Date.now(), kind, what, res };
   if (delta !== undefined) { e.delta = delta; e.bal = bal; }
@@ -109,6 +120,7 @@ $('journal-clear').addEventListener('click', () => {
 renderJournal();
 
 /* ================= Кубики ================= */
+if (PAGE === 'dice') {
 const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 function diceParams() {
   const count = Math.min(20, Math.max(1, parseInt($('dice-count').value, 10) || 1));
@@ -145,8 +157,10 @@ $('dice-form').addEventListener('submit', (ev) => {
   log('dice', code, count === 1 && !mod ? String(total) : `${parts} = ${total}`);
 });
 updateDiceBtn();
+}
 
 /* ================= Число ================= */
+if (PAGE === 'number') {
 function numLabel() {
   let a = Number($('num-min').value), b = Number($('num-max').value);
   const n = parseInt($('num-count').value, 10) || 1;
@@ -190,8 +204,10 @@ $('num-form').addEventListener('submit', (ev) => {
   out.textContent = res.join(', ');
   log('number', `${min}–${max}${count > 1 ? ` × ${count}` : ''}${unique && count > 1 ? ', без повторов' : ''}`, res.join(', '));
 });
+}
 
 /* ================= Монетка ================= */
+if (PAGE === 'coin') {
 const coin = store.get('rnd_coin', { heads: 0, tails: 0, streak: 0, last: null });
 function renderCoin() {
   const n = coin.heads + coin.tails;
@@ -220,6 +236,7 @@ $('coin-btn').addEventListener('click', () => {
   log('coin', 'монетка', (tails ? 'решка' : 'орёл') + (coin.streak > 1 ? `, ${coin.streak}-й раз подряд` : ''));
 });
 renderCoin();
+}
 
 /* ================= Карты ================= */
 const SUITS = ['♠', '♥', '♦', '♣'];
@@ -251,6 +268,7 @@ function cardEl(c, faceDown = false) {
   }
   return el;
 }
+if (PAGE === 'cards') {
 let deck = [];
 let deckSize = 52;
 function deckInfo() {
@@ -283,8 +301,10 @@ $('card-form').addEventListener('submit', (ev) => {
 });
 updateDrawBtn();
 resetDeck(false);
+}
 
 /* ================= Казино: фишки и итоги ================= */
+if (PAGE === 'casino') {
 const START = 1000;
 let balance = store.get('rnd_balance', START);
 if (!Number.isFinite(balance) || balance < 0) balance = START;
@@ -668,3 +688,4 @@ setBalance(balance);
 drawSpark();
 renderStats();
 renderBets();
+}

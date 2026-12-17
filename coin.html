@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Подбросить монетку: орёл или решка — Рандомайзер</title>
+  <meta name="description" content="Подбросить монетку и вести счёт орлов и решек с сериями подряд. Каждый бросок записывается в журнал.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Подбросить монетку: орёл или решка — Рандомайзер">
+  <meta property="og:description" content="Подбросить монетку и вести счёт орлов и решек с сериями подряд. Каждый бросок записывается в журнал.">
+  <meta property="og:url" content="https://gameqwerty.github.io/randomizer/coin.html">
+  <meta property="og:image" content="https://gameqwerty.github.io/randomizer/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#F3F3F1">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=PT+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="coin">
+<div class="layout">
+  <nav class="side" aria-label="Разделы">
+    <a class="brand" href="./">Рандомайзер</a>
+    <ul>
+      <li><a href="./">Число</a></li>
+      <li><a href="dice.html">Кубики</a></li>
+      <li><a href="coin.html" aria-current="page">Монетка</a></li>
+      <li><a href="cards.html">Карта</a></li>
+      <li><a href="casino.html">Казино</a></li>
+    </ul>
+    <p class="side-note">Результаты всех разделов пишутся в&nbsp;общий журнал внизу страницы.</p>
+  </nav>
+
+  <div class="page">
+    <main>
+    <section class="tool" id="coin">
+      <h1>Монетка</h1>
+      <div class="row">
+        <button class="btn" type="button" id="coin-btn">Подбросить</button>
+        <div class="coin-res" id="coin-res" aria-live="polite" hidden>
+          <span class="coin-word" id="coin-word"></span>
+        </div>
+      </div>
+      <p class="meta" id="coin-stats"></p>
+    </section>
+    </main>
+
+    <section class="journal" id="journal" aria-labelledby="journal-title">
+    <div class="journal-head">
+      <h2 id="journal-title">Журнал</h2>
+      <select id="journal-filter" aria-label="Какие записи показать">
+          <option value="">все записи</option>
+          <option value="dice">кубики</option>
+          <option value="number">число</option>
+          <option value="coin">монетка</option>
+          <option value="cards">карты</option>
+          <option value="casino">казино</option>
+      </select>
+      <button class="btn quiet" type="button" id="journal-copy">Скопировать</button>
+      <button class="btn quiet" type="button" id="journal-clear">Очистить</button>
+    </div>
+    <p class="meta" id="journal-note" aria-live="polite"></p>
+    <table class="ledger">
+      <thead>
+        <tr><th scope="col">Время</th><th scope="col">Что</th><th scope="col">Результат</th><th scope="col" class="num">Фишки</th><th scope="col" class="num">Остаток</th></tr>
+      </thead>
+      <tbody id="journal-body"></tbody>
+    </table>
+    <p class="empty" id="journal-empty">Пока пусто. Брось кубики или вытяни карту, и здесь появится первая строка.</p>
+    <button class="link more" type="button" id="journal-more" hidden></button>
+    </section>
+
+    <footer class="foot">
+      <p>Случайные числа берутся из&nbsp;<code>crypto.getRandomValues</code> без перекоса по&nbsp;модулю. <a href="https://github.com/Gameqwerty/randomizer">Код на&nbsp;GitHub</a></p>
+    </footer>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

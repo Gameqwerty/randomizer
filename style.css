@@ -39,33 +39,32 @@ a:hover { color: var(--red); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* ===== Сетка ===== */
-.layout { display: grid; grid-template-columns: 1fr; }
-.tools { background: var(--desk); padding: var(--s24) var(--s16) var(--s40); min-width: 0; }
-.journal { padding: var(--s24) var(--s16) var(--s64); min-width: 0; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; }
+.side { background: var(--desk); padding: var(--s16) var(--s16) var(--s8); border-bottom: 1px solid var(--rule); }
+.brand { font-weight: 600; font-size: var(--f20); text-decoration: none; }
+.side ul { list-style: none; margin: var(--s8) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0; margin-left: -7px; }
+.side li a { display: block; padding: var(--s8) 7px; border-radius: 4px; text-decoration: none; white-space: nowrap; }
+.side li a:hover { background: var(--paper); color: var(--ink); }
+.side li a[aria-current=page] { background: var(--ink); color: var(--paper); }
+.side-note { display: none; }
+.page { padding: var(--s24) var(--s16) var(--s40); min-width: 0; max-width: 760px; }
 
 @media (min-width: 1024px) {
-  .layout { grid-template-columns: 600px 1fr; min-height: 100vh; }
-  .tools { padding: var(--s40) var(--s40) var(--s64); border-right: 1px solid var(--rule); }
-  .journal {
-    position: sticky; top: 0; height: 100vh; overflow-y: auto;
-    padding: var(--s40) var(--s40) var(--s64);
+  .layout { grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: none; }
+  .side {
+    position: sticky; top: 0; height: 100vh;
+    padding: var(--s40) var(--s24);
+    border-bottom: 0; border-right: 1px solid var(--rule);
   }
-  .jump a[href="#journal"] { display: none; }
+  .side ul { flex-direction: column; flex-wrap: nowrap; gap: var(--s4); margin: var(--s24) 0 0; }
+  .side li a { margin: 0 calc(-1 * var(--s12)); padding: var(--s8) var(--s12); }
+  .side-note { display: block; margin-top: var(--s24); color: var(--muted); font-size: var(--f14); }
+  .page { padding: var(--s40) var(--s64); }
 }
-
-/* ===== Шапка ===== */
-.head { padding-bottom: var(--s24); }
-.lead { margin-top: var(--s8); max-width: 60ch; }
-.jump {
-  display: flex; gap: var(--s16); margin-top: var(--s16);
-  overflow-x: auto; white-space: nowrap; padding-bottom: var(--s4);
-}
-.jump a { padding: var(--s8) 0; }
 
 /* ===== Инструменты ===== */
-.tool { border-top: 1px solid var(--rule); padding: var(--s24) 0; }
-.tool h2 { margin-bottom: var(--s12); }
-.tool.casino { border-top: 2px solid var(--ink); padding-top: var(--s40); margin-top: var(--s16); }
+.tool h1 { margin-bottom: var(--s16); }
+.casino-head h1 { margin-bottom: 0; }
 
 .row { display: flex; flex-wrap: wrap; gap: var(--s12); align-items: flex-end; }
 .row.checks { margin-top: var(--s12); gap: var(--s24); }
@@ -111,7 +110,6 @@ input[aria-invalid=true] { border-color: var(--red); }
 
 .out { margin-top: var(--s16); }
 .out:empty, .out[hidden] { display: none; }
-.ledger[hidden] { display: none; }
 .meta { color: var(--muted); font-size: var(--f14); margin-top: var(--s12); max-width: 62ch; }
 .meta:empty { display: none; }
 .error { color: var(--red); font-size: var(--f14); margin-top: var(--s8); }
@@ -280,40 +278,37 @@ input[aria-invalid=true] { border-color: var(--red); }
 .foot { margin-top: var(--s40); color: var(--muted); font-size: var(--f14); }
 .foot a { color: var(--muted); }
 
-/* ===== Журнал ===== */
-.journal-head { display: flex; align-items: center; gap: var(--s12); flex-wrap: wrap; }
-.journal-head h2 { margin-right: auto; }
-.journal-head .btn { height: 36px; font-size: var(--f14); }
-.journal-head select { height: 36px; font-size: var(--f14); }
+/* ===== Журнал: внизу страницы, мельче инструмента ===== */
+.journal { margin-top: var(--s64); padding-top: var(--s16); border-top: 1px solid var(--ink); font-size: var(--f14); }
+.journal-head { display: flex; align-items: center; gap: var(--s8); flex-wrap: wrap; }
+.journal-head h2 { font-size: var(--f16); margin-right: auto; }
+.journal-head .btn, .journal-head select { height: 32px; font-size: var(--f14); padding: 0 var(--s12); }
 
-.ledger { width: 100%; border-collapse: collapse; margin-top: var(--s16); font-variant-numeric: tabular-nums; }
+.ledger { width: 100%; border-collapse: collapse; margin-top: var(--s8); font-variant-numeric: tabular-nums; }
 .ledger th {
-  position: sticky; top: 0;
-  background: var(--paper);
-  text-align: left; font-weight: 400; font-size: var(--f14); color: var(--muted);
-  padding: var(--s8) var(--s12) var(--s8) 0;
-  border-bottom: 1px solid var(--ink);
-}
-.ledger td {
-  padding: var(--s8) var(--s12) var(--s8) 0;
+  text-align: left; font-weight: 400; color: var(--muted);
+  padding: var(--s4) var(--s12) var(--s4) 0;
   border-bottom: 1px solid var(--rule);
-  vertical-align: top;
 }
+.ledger td { padding: var(--s4) var(--s12) var(--s4) 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .ledger .num { text-align: right; }
 .ledger th:last-child, .ledger td:last-child { padding-right: 0; }
-.ledger td.t { font: 400 var(--f14)/1.7 var(--mono); color: var(--muted); white-space: nowrap; }
+.ledger td.t { font-family: var(--mono); color: var(--muted); white-space: nowrap; }
 .ledger td.k { white-space: nowrap; }
 .ledger td.r { font-family: var(--mono); word-break: break-word; }
 .ledger td.r .red { color: var(--red); }
 .ledger td.num { font-family: var(--mono); white-space: nowrap; }
 .ledger tr.fresh td { animation: fresh 1.2s ease-out; }
 @keyframes fresh { from { background: #E8E8E3; } to { background: transparent; } }
-.empty { color: var(--muted); margin-top: var(--s24); }
+.ledger[hidden] { display: none; }
+.ledger.no-chips th:nth-child(n+4), .ledger.no-chips td:nth-child(n+4) { display: none; }
+.empty { color: var(--muted); margin-top: var(--s12); }
 .empty[hidden] { display: none; }
+.more { margin-top: var(--s8); font-size: var(--f14); }
+.more[hidden] { display: none; }
 
 /* ===== Телефон ===== */
 @media (max-width: 1023px) {
-  .journal { border-top: 2px solid var(--ink); }
   .ledger th:nth-child(5), .ledger td:nth-child(5) { display: none; }
 }
 @media (max-width: 600px) {

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Бросить кубики онлайн: d4, d6, d20, d100 — Рандомайзер</title>
+  <meta name="description" content="Бросить от 1 до 20 кубиков на 4, 6, 8, 10, 12, 20 или 100 граней с прибавкой. Каждый бросок записывается в журнал.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Бросить кубики онлайн: d4, d6, d20, d100 — Рандомайзер">
+  <meta property="og:description" content="Бросить от 1 до 20 кубиков на 4, 6, 8, 10, 12, 20 или 100 граней с прибавкой. Каждый бросок записывается в журнал.">
+  <meta property="og:url" content="https://gameqwerty.github.io/randomizer/dice.html">
+  <meta property="og:image" content="https://gameqwerty.github.io/randomizer/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#F3F3F1">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=PT+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="dice">
+<div class="layout">
+  <nav class="side" aria-label="Разделы">
+    <a class="brand" href="./">Рандомайзер</a>
+    <ul>
+      <li><a href="./">Число</a></li>
+      <li><a href="dice.html" aria-current="page">Кубики</a></li>
+      <li><a href="coin.html">Монетка</a></li>
+      <li><a href="cards.html">Карта</a></li>
+      <li><a href="casino.html">Казино</a></li>
+    </ul>
+    <p class="side-note">Результаты всех разделов пишутся в&nbsp;общий журнал внизу страницы.</p>
+  </nav>
+
+  <div class="page">
+    <main>
+    <section class="tool" id="dice">
+      <h1>Кубики</h1>
+      <form class="row" id="dice-form">
+        <label class="field">Сколько
+          <input type="number" id="dice-count" min="1" max="20" value="2" inputmode="numeric">
+        </label>
+        <label class="field">Граней
+          <select id="dice-sides">
+            <option value="4">4</option>
+            <option value="6" selected>6</option>
+            <option value="8">8</option>
+            <option value="10">10</option>
+            <option value="12">12</option>
+            <option value="20">20</option>
+            <option value="100">100</option>
+          </select>
+        </label>
+        <label class="field">Прибавить
+          <input type="number" id="dice-mod" value="0" inputmode="numeric">
+        </label>
+        <button class="btn" type="submit" id="dice-btn">Бросить 2d6</button>
+      </form>
+      <div class="out" id="dice-out" aria-live="polite" hidden>
+        <div class="dice" id="dice-faces"></div>
+        <p class="sum" id="dice-sum"></p>
+      </div>
+    </section>
+    </main>
+
+    <section class="journal" id="journal" aria-labelledby="journal-title">
+    <div class="journal-head">
+      <h2 id="journal-title">Журнал</h2>
+      <select id="journal-filter" aria-label="Какие записи показать">
+          <option value="">все записи</option>
+          <option value="dice">кубики</option>
+          <option value="number">число</option>
+          <option value="coin">монетка</option>
+          <option value="cards">карты</option>
+          <option value="casino">казино</option>
+      </select>
+      <button class="btn quiet" type="button" id="journal-copy">Скопировать</button>
+      <button class="btn quiet" type="button" id="journal-clear">Очистить</button>
+    </div>
+    <p class="meta" id="journal-note" aria-live="polite"></p>
+    <table class="ledger">
+      <thead>
+        <tr><th scope="col">Время</th><th scope="col">Что</th><th scope="col">Результат</th><th scope="col" class="num">Фишки</th><th scope="col" class="num">Остаток</th></tr>
+      </thead>
+      <tbody id="journal-body"></tbody>
+    </table>
+    <p class="empty" id="journal-empty">Пока пусто. Брось кубики или вытяни карту, и здесь появится первая строка.</p>
+    <button class="link more" type="button" id="journal-more" hidden></button>
+    </section>
+
+    <footer class="foot">
+      <p>Случайные числа берутся из&nbsp;<code>crypto.getRandomValues</code> без перекоса по&nbsp;модулю. <a href="https://github.com/Gameqwerty/randomizer">Код на&nbsp;GitHub</a></p>
+    </footer>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
