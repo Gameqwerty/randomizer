@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Рандомайзер — кубики, числа, монетка, карты, казино</title>
+  <meta name="description" content="Онлайн-рандомайзер: бросок кубиков, случайное число, монетка, колода карт и симулятор казино.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>🎲 Рандомайзер</h1>
+    <nav class="tabs" role="tablist">
+      <button class="tab" data-tab="dice" role="tab">🎲 Кубики</button>
+      <button class="tab" data-tab="number" role="tab">🔢 Число</button>
+      <button class="tab" data-tab="coin" role="tab">🪙 Монетка</button>
+      <button class="tab" data-tab="cards" role="tab">🃏 Карты</button>
+      <button class="tab" data-tab="casino" role="tab">🎰 Казино</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ===== Кубики ===== -->
+    <section class="panel" id="panel-dice" hidden>
+      <h2>Бросок кубиков</h2>
+      <div class="controls">
+        <label>Количество
+          <input type="number" id="dice-count" min="1" max="20" value="2">
+        </label>
+        <label>Граней
+          <select id="dice-sides">
+            <option value="4">d4</option>
+            <option value="6" selected>d6</option>
+            <option value="8">d8</option>
+            <option value="10">d10</option>
+            <option value="12">d12</option>
+            <option value="20">d20</option>
+            <option value="100">d100</option>
+          </select>
+        </label>
+        <label>Модификатор
+          <input type="number" id="dice-mod" value="0">
+        </label>
+        <button class="btn primary" id="dice-roll">Бросить</button>
+      </div>
+      <div class="dice-area" id="dice-area"></div>
+      <div class="result-line" id="dice-total"></div>
+      <h3>История</h3>
+      <ul class="history" id="dice-history"></ul>
+    </section>
+
+    <!-- ===== Число ===== -->
+    <section class="panel" id="panel-number" hidden>
+      <h2>Случайное число</h2>
+      <div class="controls">
+        <label>От
+          <input type="number" id="num-min" value="1">
+        </label>
+        <label>До
+          <input type="number" id="num-max" value="100">
+        </label>
+        <label>Сколько чисел
+          <input type="number" id="num-count" min="1" max="1000" value="1">
+        </label>
+        <label class="check">
+          <input type="checkbox" id="num-unique"> Без повторов
+        </label>
+        <label class="check">
+          <input type="checkbox" id="num-sort"> Сортировать
+        </label>
+        <button class="btn primary" id="num-go">Сгенерировать</button>
+      </div>
+      <div class="big-number" id="num-result">?</div>
+      <div class="error" id="num-error"></div>
+      <h3>История</h3>
+      <ul class="history" id="num-history"></ul>
+    </section>
+
+    <!-- ===== Монетка ===== -->
+    <section class="panel" id="panel-coin" hidden>
+      <h2>Подбросить монетку</h2>
+      <div class="coin-stage">
+        <div class="coin" id="coin">
+          <div class="coin-face heads">Орёл</div>
+          <div class="coin-face tails">Решка</div>
+        </div>
+      </div>
+      <div class="result-line" id="coin-result">Нажми, чтобы подбросить</div>
+      <div class="controls center">
+        <button class="btn primary" id="coin-flip">Подбросить</button>
+        <button class="btn" id="coin-reset">Сбросить статистику</button>
+      </div>
+      <div class="stats" id="coin-stats"></div>
+    </section>
+
+    <!-- ===== Карты ===== -->
+    <section class="panel" id="panel-cards" hidden>
+      <h2>Вытянуть карту</h2>
+      <div class="controls">
+        <label>Колода
+          <select id="deck-type">
+            <option value="52">52 карты</option>
+            <option value="54">54 карты (с джокерами)</option>
+            <option value="36">36 карт (от шестёрки)</option>
+          </select>
+        </label>
+        <label>Сколько тянуть
+          <input type="number" id="draw-count" min="1" max="54" value="1">
+        </label>
+        <button class="btn primary" id="draw-btn">Вытянуть</button>
+        <button class="btn" id="deck-reset">Перемешать колоду</button>
+      </div>
+      <div class="result-line" id="deck-info"></div>
+      <div class="card-row" id="drawn-cards"></div>
+      <h3>Ранее вытянутые</h3>
+      <div class="card-row small" id="drawn-history"></div>
+    </section>
+
+    <!-- ===== Казино ===== -->
+    <section class="panel" id="panel-casino" hidden>
+      <div class="casino-head">
+        <h2>Симулятор казино</h2>
+        <div class="balance">Баланс: <b id="balance">0</b> 🪙</div>
+      </div>
+      <p class="note">Только виртуальные фишки — никаких настоящих денег. Баланс хранится в браузере.</p>
+      <div class="subtabs">
+        <button class="subtab active" data-game="slots">🎰 Слоты</button>
+        <button class="subtab" data-game="roulette">🎡 Рулетка</button>
+        <button class="subtab" data-game="blackjack">🂡 Блэкджек</button>
+        <button class="btn small" id="bank-reset">Сбросить баланс до 1000</button>
+      </div>
+
+      <!-- Слоты -->
+      <div class="game" id="game-slots">
+        <div class="reels">
+          <div class="reel" id="reel-0">🍒</div>
+          <div class="reel" id="reel-1">🍋</div>
+          <div class="reel" id="reel-2">🔔</div>
+        </div>
+        <div class="controls center">
+          <label>Ставка
+            <input type="number" id="slots-bet" min="1" value="10">
+          </label>
+          <button class="btn primary" id="slots-spin">Крутить</button>
+        </div>
+        <div class="result-line" id="slots-msg"></div>
+        <table class="paytable">
+          <tr><th>Комбинация</th><th>Выплата</th></tr>
+          <tr><td>💎💎💎</td><td>×500</td></tr>
+          <tr><td>⭐⭐⭐</td><td>×80</td></tr>
+          <tr><td>🔔🔔🔔</td><td>×40</td></tr>
+          <tr><td>🍇🍇🍇</td><td>×20</td></tr>
+          <tr><td>🍊🍊🍊</td><td>×10</td></tr>
+          <tr><td>🍋🍋🍋</td><td>×8</td></tr>
+          <tr><td>🍒🍒🍒</td><td>×5</td></tr>
+          <tr><td>Любые две одинаковые</td><td>×1.2</td></tr>
+        </table>
+      </div>
+
+      <!-- Рулетка -->
+      <div class="game" id="game-roulette" hidden>
+        <div class="roulette-wrap">
+          <div class="wheel-box">
+            <div class="pointer">▼</div>
+            <canvas id="wheel" width="360" height="360"></canvas>
+          </div>
+          <div class="roulette-side">
+            <div class="controls">
+              <label>Фишка
+                <select id="chip-value">
+                  <option>1</option><option>5</option><option selected>10</option>
+                  <option>25</option><option>100</option><option>500</option>
+                </select>
+              </label>
+              <button class="btn primary" id="roulette-spin">Крутить</button>
+              <button class="btn" id="roulette-clear">Убрать ставки</button>
+            </div>
+            <div class="result-line" id="roulette-msg">Кликай по полю, чтобы поставить фишки</div>
+            <div class="bet-total">Ставки: <b id="roulette-total">0</b></div>
+          </div>
+        </div>
+        <div class="board" id="board"></div>
+        <div class="recent" id="roulette-recent"></div>
+      </div>
+
+      <!-- Блэкджек -->
+      <div class="game" id="game-blackjack" hidden>
+        <div class="bj-table">
+          <div class="bj-hand">
+            <div class="bj-label">Дилер <span id="dealer-score"></span></div>
+            <div class="card-row" id="dealer-cards"></div>
+          </div>
+          <div class="bj-hand">
+            <div class="bj-label">Ты <span id="player-score"></span></div>
+            <div class="card-row" id="player-cards"></div>
+          </div>
+        </div>
+        <div class="result-line" id="bj-msg">Сделай ставку и нажми «Раздать»</div>
+        <div class="controls center">
+          <label>Ставка
+            <input type="number" id="bj-bet" min="1" value="50">
+          </label>
+          <button class="btn primary" id="bj-deal">Раздать</button>
+          <button class="btn" id="bj-hit" disabled>Ещё</button>
+          <button class="btn" id="bj-stand" disabled>Хватит</button>
+          <button class="btn" id="bj-double" disabled>Удвоить</button>
+        </div>
+        <p class="note center">Блэкджек платит 3:2, дилер останавливается на 17, колода из 6 колод.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>Случайность — <code>crypto.getRandomValues</code>, без перекоса по модулю.</footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
