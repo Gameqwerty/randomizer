@@ -187,6 +187,18 @@ updateDiceBtn();
 if (PAGE === 'number') {
 // Пасхалка: при промежутке 1–67 и одном числе число берётся из этого списка.
 const SECRET_LIST = [56, 58, 63, 59, 60, 62, 52, 22, 24, 16, 38, 7];
+// Любые 7 генераций подряд дают разные числа: последние 6 в выбор не попадают.
+// Хранится в браузере, чтобы перезагрузка не давала повтор.
+const SECRET_GAP = 6;
+let secretRecent = store.get('rnd_egg_recent', []);
+if (!Array.isArray(secretRecent)) secretRecent = [];
+function secretPick() {
+  const pool = SECRET_LIST.filter((n) => !secretRecent.includes(n));
+  const n = pool[randBelow(pool.length)];
+  secretRecent = [...secretRecent, n].slice(-SECRET_GAP);
+  store.set('rnd_egg_recent', secretRecent);
+  return n;
+}
 function numLabel() {
   let a = Number($('num-min').value), b = Number($('num-max').value);
   const n = parseInt($('num-count').value, 10) || 1;
@@ -213,7 +225,7 @@ $('num-form').addEventListener('submit', (ev) => {
 
   let res;
   if (min === 1 && max === 67 && count === 1) {
-    res = [SECRET_LIST[randBelow(SECRET_LIST.length)]];
+    res = [secretPick()];
   } else if (unique) {
     // Частичная тасовка Фишера–Йетса на разреженном массиве: работает для любого промежутка.
     const sw = new Map();
