@@ -44,6 +44,30 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } },
 };
 
+/* ================= Логотип: каждая буква случайным шрифтом ================= */
+const LOGO_FONTS = ['Bungee Shade', 'Creepster', 'Kablammo', 'Monoton', 'Nabla', 'Rubik Glitch', 'Rubik Puddles', 'Rubik Wet Paint'];
+const LOGO_INKS = ['var(--ink)', 'var(--red)', 'var(--felt)'];
+function shuffleLogo() {
+  const logo = $('logo');
+  if (!logo) return;
+  let prev = -1;
+  logo.querySelectorAll('.logo-num, .logo-word').forEach((part) => {
+    part.dataset.text ??= part.textContent;
+    part.replaceChildren(...[...part.dataset.text].map((ch) => {
+      let i;
+      do { i = randBelow(LOGO_FONTS.length); } while (i === prev); // соседние буквы — разными шрифтами
+      prev = i;
+      const s = document.createElement('span');
+      s.textContent = ch;
+      s.style.fontFamily = `"${LOGO_FONTS[i]}", var(--ui)`;
+      s.style.color = LOGO_INKS[randBelow(LOGO_INKS.length)];
+      return s;
+    }));
+  });
+}
+shuffleLogo();
+$('logo')?.parentElement.addEventListener('mouseenter', shuffleLogo);
+
 /* ================= Журнал ================= */
 const PAGE = document.body.dataset.page;
 const JOURNAL_SHORT = 10;
